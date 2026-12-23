@@ -435,20 +435,17 @@ export default function EducatorDashboardPage() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div
+            <img
+              src="/ite-logo.jpg"
+              alt="In This Economy"
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 3,
-                background: '#0F766E',
-                display: 'grid',
-                placeItems: 'center',
-                fontWeight: 700,
-                fontSize: 13,
+                width: 36,
+                height: 36,
+                borderRadius: 6,
+                objectFit: 'cover',
+                display: 'block',
               }}
-            >
-              ITE
-            </div>
+            />
             <div>
               <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.015em' }}>
                 {t.educatorTitle}
