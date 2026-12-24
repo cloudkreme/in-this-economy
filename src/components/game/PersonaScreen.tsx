@@ -181,8 +181,9 @@ export default function PersonaScreen() {
               <div style={{ fontSize: 11.5, fontWeight: 500, color: '#D4D4D8', marginBottom: 7 }}>
                 {t.gender}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 7 }}>
-                {(['cowok', 'cewek', 'hijab'] as GenderId[]).map((g) => {
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
+                {/* 'hijab' option intentionally kept in code (types, i18n, diorama, scenarios) but hidden from selection for now */}
+                {(['cowok', 'cewek'] as GenderId[]).map((g) => {
                   const active = gender === g
                   return (
                     <button
