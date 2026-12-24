@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
   ArrowLeft,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Copy,
   Download,
@@ -19,7 +21,6 @@ import {
   Trash2,
   TrendingUp,
   Users,
-  X,
 } from 'lucide-react'
 import { formatIDR } from '../engine/gameEngine'
 import { UI_COPY, VULNERABILITY_LABELS } from '../engine/i18n'
@@ -35,22 +36,22 @@ import {
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useGameStore } from '../store/useGameStore'
 
-const ENDING_LABEL: Record<EndingType, { id: string; en: string; bg: string; color: string }> = {
-  thriving: { id: 'Finansial Tangguh', en: 'Financially Resilient', bg: '#ECFDF5', color: '#047857' },
-  survived: { id: 'Bertahan', en: 'Survived', bg: '#EFF6FF', color: '#1D4ED8' },
-  burnout: { id: 'Aman tapi Burnout', en: 'Safe but Burned Out', bg: '#FEF3C7', color: '#B45309' },
-  debt_spiral: { id: 'Spiral Pinjol', en: 'Debt Spiral', bg: '#FEF2F2', color: '#B91C1C' },
-  gambling_spiral: { id: 'Spiral Judol', en: 'Gambling Spiral', bg: '#F5F3FF', color: '#6D28D9' },
-  bankrupt: { id: 'Krisis Berat', en: 'Severe Crisis', bg: '#FEE2E2', color: '#991B1B' },
+const ENDING_LABEL: Record<EndingType, { id: string; en: string; bg: string; border: string; color: string }> = {
+  thriving: { id: 'Finansial Tangguh', en: 'Financially Resilient', bg: 'rgba(16, 185, 129, 0.14)', border: 'rgba(16, 185, 129, 0.3)', color: '#34D399' },
+  survived: { id: 'Bertahan', en: 'Survived', bg: 'rgba(59, 130, 246, 0.14)', border: 'rgba(59, 130, 246, 0.3)', color: '#60A5FA' },
+  burnout: { id: 'Aman tapi Burnout', en: 'Safe but Burned Out', bg: 'rgba(245, 158, 11, 0.14)', border: 'rgba(245, 158, 11, 0.3)', color: '#FBBF24' },
+  debt_spiral: { id: 'Spiral Pinjol', en: 'Debt Spiral', bg: 'rgba(239, 68, 68, 0.14)', border: 'rgba(239, 68, 68, 0.3)', color: '#F87171' },
+  gambling_spiral: { id: 'Spiral Judol', en: 'Gambling Spiral', bg: 'rgba(139, 92, 246, 0.16)', border: 'rgba(139, 92, 246, 0.32)', color: '#C084FC' },
+  bankrupt: { id: 'Krisis Berat', en: 'Severe Crisis', bg: 'rgba(220, 38, 38, 0.18)', border: 'rgba(220, 38, 38, 0.36)', color: '#FCA5A5' },
 }
 
 const ARCHETYPE_LABEL: Record<FinancialArchetypeId, { id: string; en: string; color: string }> = {
-  balanced_strategist: { id: 'Balanced Strategist', en: 'Balanced Strategist', color: '#0F766E' },
-  people_pleaser: { id: 'People-Pleaser', en: 'People-Pleaser', color: '#0284C7' },
-  silent_micro_leaker: { id: 'Silent Micro-Leaker', en: 'Silent Micro-Leaker', color: '#D97706' },
-  spartan_burnout: { id: 'Spartan Burnout', en: 'Spartan Burnout', color: '#B45309' },
-  paylater_gambler: { id: 'PayLater / Judol Chaser', en: 'PayLater / Judol Chaser', color: '#DC2626' },
-  calculated_risk_taker: { id: 'Calculated Risk-Taker', en: 'Calculated Risk-Taker', color: '#4F46E5' },
+  balanced_strategist: { id: 'Balanced Strategist', en: 'Balanced Strategist', color: '#2DD4BF' },
+  people_pleaser: { id: 'People-Pleaser', en: 'People-Pleaser', color: '#38BDF8' },
+  silent_micro_leaker: { id: 'Silent Micro-Leaker', en: 'Silent Micro-Leaker', color: '#FBBF24' },
+  spartan_burnout: { id: 'Spartan Burnout', en: 'Spartan Burnout', color: '#FB923C' },
+  paylater_gambler: { id: 'PayLater / Judol Chaser', en: 'PayLater / Judol Chaser', color: '#F87171' },
+  calculated_risk_taker: { id: 'Calculated Risk-Taker', en: 'Calculated Risk-Taker', color: '#A78BFA' },
 }
 
 const TIER_LABEL: Record<string, { id: string; en: string }> = {
@@ -66,6 +67,22 @@ const VULN_KEYS: VulnerabilityKey[] = [
   'comfort_coping',
   'credit_normalization',
 ]
+
+const darkCardStyle: React.CSSProperties = {
+  background: '#141417',
+  border: '1px solid #27272A',
+  borderRadius: 3,
+}
+
+const darkInputStyle: React.CSSProperties = {
+  padding: '7px 10px',
+  borderRadius: 2,
+  border: '1px solid #2E2E33',
+  background: '#0C0C0E',
+  color: '#F4F4F5',
+  fontSize: 12.5,
+  outline: 'none',
+}
 
 export default function EducatorDashboardPage() {
   const { game, runs, authProfile, clearHistory, setLanguage, signIn, signUp, signOut } = useGameStore()
@@ -101,8 +118,8 @@ export default function EducatorDashboardPage() {
   const [eduName, setEduName] = useState('')
   const [authMsg, setAuthMsg] = useState<string | null>(null)
 
-  // Drill-down modal
-  const [selectedRun, setSelectedRun] = useState<CompletedRunRecord | null>(null)
+  // Inline Accordion Row state
+  const [expandedRunId, setExpandedRunId] = useState<string | null>(null)
 
   const refreshCloud = async () => {
     if (!isSupabaseConfigured || authProfile?.role !== 'educator') return
@@ -347,6 +364,12 @@ export default function EducatorDashboardPage() {
     }
   }
 
+  const jumpToRunRow = (runId: string) => {
+    setExpandedRunId(runId)
+    const el = document.getElementById(`edu-row-${runId}`)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
   const exportCsv = () => {
     const headers = [
       'id',
@@ -419,46 +442,46 @@ export default function EducatorDashboardPage() {
   const totalCashTracked = Object.values(metrics.cashTotals).reduce((a, b) => a + b, 0)
 
   return (
-    <div style={{ minHeight: '100vh', background: '#FAFAFA', color: '#18181B' }}>
+    <div style={{ minHeight: '100vh', background: '#0B0B0D', color: '#F4F4F5' }}>
       {/* Top Navbar */}
-      <header style={{ background: '#18181B', color: '#FFFFFF', borderBottom: '1px solid #27272A' }}>
+      <header style={{ background: '#111114', color: '#FFFFFF', borderBottom: '1px solid #27272A' }}>
         <div
           style={{
-            maxWidth: 1200,
+            maxWidth: 1240,
             margin: '0 auto',
-            padding: '14px 24px',
+            padding: '16px 28px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: 12,
+            gap: 14,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <img
               src="/ite-logo.jpg"
               alt="In This Economy"
               style={{
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 borderRadius: 6,
                 objectFit: 'cover',
                 display: 'block',
               }}
             />
             <div>
-              <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.015em' }}>
+              <div style={{ fontSize: 15.5, fontWeight: 600, letterSpacing: '-0.015em', color: '#FAFAFA' }}>
                 {t.educatorTitle}
               </div>
-              <div style={{ fontSize: 12, color: '#A1A1AA' }}>{t.educatorSub}</div>
+              <div style={{ fontSize: 12, color: '#A1A1AA', marginTop: 1 }}>{t.educatorSub}</div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <div
               style={{
                 display: 'inline-flex',
-                border: '1px solid #3F3F46',
+                border: '1px solid #2E2E33',
                 borderRadius: 3,
                 overflow: 'hidden',
               }}
@@ -469,10 +492,10 @@ export default function EducatorDashboardPage() {
                   type="button"
                   onClick={() => setLanguage(code)}
                   style={{
-                    padding: '6px 9px',
+                    padding: '7px 10px',
                     border: 'none',
-                    background: game.language === code ? '#0F766E' : '#27272A',
-                    color: '#FFFFFF',
+                    background: game.language === code ? '#0F766E' : '#18181B',
+                    color: game.language === code ? '#FFFFFF' : '#A1A1AA',
                     fontSize: 11.5,
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -493,10 +516,10 @@ export default function EducatorDashboardPage() {
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 5,
-                      padding: '7px 10px',
-                      borderColor: '#3F3F46',
-                      background: '#27272A',
+                      gap: 6,
+                      padding: '8px 12px',
+                      borderColor: '#2E2E33',
+                      background: '#18181B',
                       color: '#5EEAD4',
                       fontSize: 12,
                     }}
@@ -511,10 +534,10 @@ export default function EducatorDashboardPage() {
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 5,
-                      padding: '7px 10px',
-                      borderColor: '#3F3F46',
-                      background: '#27272A',
+                      gap: 6,
+                      padding: '8px 12px',
+                      borderColor: '#2E2E33',
+                      background: '#18181B',
                       color: '#E4E4E7',
                       fontSize: 12,
                     }}
@@ -531,10 +554,10 @@ export default function EducatorDashboardPage() {
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 5,
-                    padding: '7px 11px',
+                    gap: 6,
+                    padding: '8px 13px',
                     borderColor: '#14B8A6',
-                    background: 'rgba(15,118,110,0.3)',
+                    background: 'rgba(15,118,110,0.28)',
                     color: '#FFFFFF',
                     fontSize: 12,
                     fontWeight: 500,
@@ -555,10 +578,10 @@ export default function EducatorDashboardPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
-                padding: '7px 12px',
-                borderColor: '#3F3F46',
-                background: '#27272A',
-                color: '#FFFFFF',
+                padding: '8px 13px',
+                borderColor: '#2E2E33',
+                background: '#18181B',
+                color: '#E4E4E7',
                 fontSize: 12.5,
                 fontWeight: 500,
               }}
@@ -574,7 +597,7 @@ export default function EducatorDashboardPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
-                padding: '7px 12px',
+                padding: '8px 13px',
                 borderColor: '#0F766E',
                 background: '#0F766E',
                 color: '#FFFFFF',
@@ -590,12 +613,12 @@ export default function EducatorDashboardPage() {
         </div>
       </header>
 
-      <main style={{ maxWidth: 1200, margin: '0 auto', padding: '22px 24px 56px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <main style={{ maxWidth: 1240, margin: '0 auto', padding: '26px 28px 64px', display: 'flex', flexDirection: 'column', gap: 20 }}>
         {/* Educator Auth Panel */}
         {showAuth && authProfile?.role !== 'educator' && (
-          <div className="m-card" style={{ padding: 16, borderColor: '#0F766E' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div style={{ fontSize: 14, fontWeight: 600 }}>
+          <div style={{ ...darkCardStyle, padding: 20, borderColor: '#0F766E' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>
                 {authMode === 'login'
                   ? isEn ? 'Educator Cloud Sign In' : 'Masuk Akun Pengajar (Cloud Supabase)'
                   : isEn ? 'Register Educator Account' : 'Daftar Akun Pengajar Baru'}
@@ -607,12 +630,12 @@ export default function EducatorDashboardPage() {
                     type="button"
                     onClick={() => setAuthMode(m)}
                     style={{
-                      padding: '4px 9px',
+                      padding: '5px 11px',
                       borderRadius: 2,
-                      border: `1px solid ${authMode === m ? '#0F766E' : '#E4E4E7'}`,
-                      background: authMode === m ? '#0F766E' : '#FFF',
-                      color: authMode === m ? '#FFF' : '#52525B',
-                      fontSize: 11.5,
+                      border: `1px solid ${authMode === m ? '#14B8A6' : '#2E2E33'}`,
+                      background: authMode === m ? '#0F766E' : '#18181B',
+                      color: authMode === m ? '#FFF' : '#A1A1AA',
+                      fontSize: 12,
                       cursor: 'pointer',
                     }}
                   >
@@ -621,7 +644,7 @@ export default function EducatorDashboardPage() {
                 ))}
               </div>
             </div>
-            <form onSubmit={handleEducatorAuth} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <form onSubmit={handleEducatorAuth} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
               {authMode === 'register' && (
                 <input
                   type="text"
@@ -629,7 +652,7 @@ export default function EducatorDashboardPage() {
                   value={eduName}
                   onChange={(e) => setEduName(e.target.value)}
                   placeholder={isEn ? 'Lecturer / Educator Name' : 'Nama Dosen / Pengajar'}
-                  style={{ padding: '7px 10px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12.5, minWidth: 180 }}
+                  style={{ ...darkInputStyle, minWidth: 190 }}
                 />
               )}
               <input
@@ -638,7 +661,7 @@ export default function EducatorDashboardPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Email"
-                style={{ padding: '7px 10px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12.5, minWidth: 200 }}
+                style={{ ...darkInputStyle, minWidth: 210 }}
               />
               <input
                 type="password"
@@ -647,56 +670,56 @@ export default function EducatorDashboardPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={isEn ? 'Password' : 'Kata sandi'}
-                style={{ padding: '7px 10px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12.5, minWidth: 160 }}
+                style={{ ...darkInputStyle, minWidth: 170 }}
               />
               <button
                 type="submit"
                 className="m-btn"
-                style={{ padding: '7px 14px', background: '#0F766E', borderColor: '#0F766E', color: '#FFF', fontSize: 12.5, fontWeight: 500 }}
+                style={{ padding: '8px 16px', background: '#0F766E', borderColor: '#14B8A6', color: '#FFF', fontSize: 12.5, fontWeight: 500 }}
               >
                 {authMode === 'login' ? (isEn ? 'Sign In' : 'Masuk') : isEn ? 'Create Educator Account' : 'Daftar Pengajar'}
               </button>
-              {authMsg && <span style={{ fontSize: 12, color: '#DC2626' }}>{authMsg}</span>}
+              {authMsg && <span style={{ fontSize: 12, color: '#F87171' }}>{authMsg}</span>}
             </form>
           </div>
         )}
 
-        {/* Module 1: Class Code Management (when logged in as Educator) */}
+        {/* Module 1: Class Code Management */}
         {authProfile?.role === 'educator' && (
-          <div className="m-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 600 }}>
+          <div style={{ ...darkCardStyle, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>
                 {isEn ? 'Classroom Codes (Supabase Cloud)' : 'Manajemen Kode Kelas (Cloud Supabase)'}
               </div>
-              <form onSubmit={handleCreateClass} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <form onSubmit={handleCreateClass} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <input
                   type="text"
                   value={newClassCode}
                   onChange={(e) => setNewClassCode(e.target.value.toUpperCase())}
                   placeholder="ITE-2026-A"
-                  style={{ padding: '5px 8px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12, width: 115 }}
+                  style={{ ...darkInputStyle, width: 120 }}
                 />
                 <input
                   type="text"
                   value={newClassName}
                   onChange={(e) => setNewClassName(e.target.value)}
                   placeholder={isEn ? 'Class Name (e.g. FinLit 101)' : 'Nama Kelas (mis. Literasi Keuangan A)'}
-                  style={{ padding: '5px 8px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12, width: 200 }}
+                  style={{ ...darkInputStyle, width: 220 }}
                 />
                 <button
                   type="submit"
                   className="m-btn"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', background: '#0F766E', borderColor: '#0F766E', color: '#FFF', fontSize: 12 }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 12px', background: '#0F766E', borderColor: '#14B8A6', color: '#FFF', fontSize: 12 }}
                 >
                   <Plus size={12} />
                   {isEn ? 'Create Class' : 'Buat Kelas'}
                 </button>
               </form>
             </div>
-            {classMsg && <div style={{ fontSize: 12, color: '#0F766E' }}>{classMsg}</div>}
-            {cloudError && <div style={{ fontSize: 12, color: '#B45309' }}>Cloud notice: {cloudError}</div>}
+            {classMsg && <div style={{ fontSize: 12, color: '#2DD4BF' }}>{classMsg}</div>}
+            {cloudError && <div style={{ fontSize: 12, color: '#FBBF24' }}>Cloud notice: {cloudError}</div>}
             {cloudClasses.length > 0 && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 {cloudClasses.map((c) => (
                   <button
                     key={c.code}
@@ -709,19 +732,20 @@ export default function EducatorDashboardPage() {
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 6,
-                      padding: '5px 9px',
+                      gap: 7,
+                      padding: '7px 11px',
                       borderRadius: 2,
-                      border: '1px solid #D4D4D8',
-                      background: '#F4F4F5',
+                      border: '1px solid #2E2E33',
+                      background: '#1C1C21',
+                      color: '#F4F4F5',
                       fontSize: 12,
                       cursor: 'pointer',
                     }}
                   >
                     <strong>{c.code}</strong>
-                    <span style={{ color: '#71717A' }}>{c.name}</span>
-                    <Copy size={11} color="#0F766E" />
-                    {copiedCode === c.code && <span style={{ color: '#0F766E', fontSize: 11 }}>Copied!</span>}
+                    <span style={{ color: '#A1A1AA' }}>{c.name}</span>
+                    <Copy size={11} color="#2DD4BF" />
+                    {copiedCode === c.code && <span style={{ color: '#2DD4BF', fontSize: 11 }}>Copied!</span>}
                   </button>
                 ))}
               </div>
@@ -729,27 +753,27 @@ export default function EducatorDashboardPage() {
           </div>
         )}
 
-        {/* Header + Controls + Cohort Filters + UU PDP Anonymization */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
+        {/* Header + Controls */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <h1 style={{ margin: 0, fontSize: 21, fontWeight: 600, letterSpacing: '-0.02em', color: '#FAFAFA' }}>
             {isEn ? 'Cohort Overview & Behavioral Analytics' : 'Ringkasan Kelas & Analitik Perilaku'}
           </h1>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => setAnonymize((v) => !v)}
-              className="m-card"
               style={{
+                ...darkCardStyle,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 7,
                 fontSize: 12,
                 fontWeight: 500,
-                padding: '7px 10px',
+                padding: '8px 12px',
                 cursor: 'pointer',
-                borderColor: anonymize ? '#0F766E' : undefined,
-                color: anonymize ? '#0F766E' : '#18181B',
+                borderColor: anonymize ? '#14B8A6' : '#27272A',
+                color: anonymize ? '#5EEAD4' : '#E4E4E7',
               }}
             >
               {anonymize ? <EyeOff size={13} /> : <Eye size={13} />}
@@ -757,15 +781,16 @@ export default function EducatorDashboardPage() {
             </button>
 
             <label
-              className="m-card"
               style={{
+                ...darkCardStyle,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 7,
+                gap: 8,
                 fontSize: 12,
                 fontWeight: 500,
-                padding: '7px 10px',
+                padding: '8px 12px',
                 cursor: 'pointer',
+                color: '#E4E4E7',
               }}
             >
               <input
@@ -784,11 +809,11 @@ export default function EducatorDashboardPage() {
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 5,
-                  padding: '7px 10px',
-                  borderColor: 'var(--red-border)',
-                  background: 'var(--red-soft)',
-                  color: 'var(--red)',
+                  gap: 6,
+                  padding: '8px 12px',
+                  borderColor: 'rgba(239, 68, 68, 0.35)',
+                  background: 'rgba(239, 68, 68, 0.12)',
+                  color: '#FCA5A5',
                   fontSize: 12,
                   fontWeight: 500,
                 }}
@@ -801,27 +826,27 @@ export default function EducatorDashboardPage() {
         </div>
 
         {/* Multi-Filter Strip */}
-        <div className="m-card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--ink-muted)', fontWeight: 600 }}>
+        <div style={{ ...darkCardStyle, padding: '13px 18px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12.5 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#A1A1AA', fontWeight: 600 }}>
             <Filter size={13} />
             {isEn ? 'Filters:' : 'Filter:'}
           </span>
 
-          <select value={filterClass} onChange={(e) => setFilterClass(e.target.value)} style={{ padding: '5px 8px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12 }}>
+          <select value={filterClass} onChange={(e) => setFilterClass(e.target.value)} style={darkInputStyle}>
             <option value="all">{isEn ? 'All Classes' : 'Semua Kelas'}</option>
             {availableClasses.map((code) => (
               <option key={code} value={code}>{code}</option>
             ))}
           </select>
 
-          <select value={filterTier} onChange={(e) => setFilterTier(e.target.value)} style={{ padding: '5px 8px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12 }}>
+          <select value={filterTier} onChange={(e) => setFilterTier(e.target.value)} style={darkInputStyle}>
             <option value="all">{isEn ? 'All Economic Tiers' : 'Semua Tier Ekonomi'}</option>
             <option value="beasiswa">{isEn ? 'Tight (Scholarship)' : 'Ketat (Beasiswa)'}</option>
             <option value="anak-kost">{isEn ? 'Standard (Dorm)' : 'Standar (Anak Kost)'}</option>
             <option value="part-timer">{isEn ? 'Comfortable' : 'Mapan'}</option>
           </select>
 
-          <select value={filterMajor} onChange={(e) => setFilterMajor(e.target.value)} style={{ padding: '5px 8px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12 }}>
+          <select value={filterMajor} onChange={(e) => setFilterMajor(e.target.value)} style={darkInputStyle}>
             <option value="all">{isEn ? 'All Majors' : 'Semua Jurusan'}</option>
             {MAJOR_OPTIONS.map((m) => (
               <option key={m.id} value={m.id}>
@@ -830,103 +855,103 @@ export default function EducatorDashboardPage() {
             ))}
           </select>
 
-          <select value={filterLiving} onChange={(e) => setFilterLiving(e.target.value)} style={{ padding: '5px 8px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12 }}>
+          <select value={filterLiving} onChange={(e) => setFilterLiving(e.target.value)} style={darkInputStyle}>
             <option value="all">{isEn ? 'Kos & Parents' : 'Kos & Rumah Ortu'}</option>
             <option value="kost">Kos</option>
             <option value="ortu">{isEn ? 'With Parents' : 'Rumah Ortu'}</option>
           </select>
 
-          <select value={filterRun} onChange={(e) => setFilterRun(e.target.value as 'all' | '1' | '2+')} style={{ padding: '5px 8px', borderRadius: 2, border: '1px solid #D4D4D8', fontSize: 12 }}>
+          <select value={filterRun} onChange={(e) => setFilterRun(e.target.value as 'all' | '1' | '2+')} style={darkInputStyle}>
             <option value="all">{isEn ? 'All Runs' : 'Semua Run'}</option>
             <option value="1">Run #1 (Pre-Test)</option>
             <option value="2+">Run #2+ (Post-Test)</option>
           </select>
         </div>
 
-        {/* 5 KPI Cards (Track 3 Social Equity Split) */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-          <div className="m-card" style={{ padding: 15 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-muted)', fontSize: 12, fontWeight: 500 }}>
+        {/* 5 KPI Cards */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16 }}>
+          <div style={{ ...darkCardStyle, padding: 19 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#A1A1AA', fontSize: 12.5, fontWeight: 500 }}>
               {isEn ? 'Total Sessions' : 'Total Sesi'}
-              <Users size={15} color="#0F766E" />
+              <Users size={15} color="#2DD4BF" />
             </div>
-            <div className="tabular-nums" style={{ fontSize: 25, fontWeight: 700, marginTop: 6 }}>
+            <div className="tabular-nums" style={{ fontSize: 27, fontWeight: 700, marginTop: 8, color: '#FAFAFA' }}>
               {metrics.total}
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: '#71717A', marginTop: 6 }}>
               {cloudRuns.length} cloud · {runs.length} local · {activeSessions.length} {isEn ? 'live' : 'berjalan'}
             </div>
           </div>
 
-          <div className="m-card" style={{ padding: 15 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-muted)', fontSize: 12, fontWeight: 500 }}>
+          <div style={{ ...darkCardStyle, padding: 19 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#A1A1AA', fontSize: 12.5, fontWeight: 500 }}>
               Safe-Choice Rate
-              <ShieldCheck size={15} color="#0F766E" />
+              <ShieldCheck size={15} color="#2DD4BF" />
             </div>
-            <div className="tabular-nums" style={{ fontSize: 25, fontWeight: 700, marginTop: 6, color: '#0F766E' }}>
+            <div className="tabular-nums" style={{ fontSize: 27, fontWeight: 700, marginTop: 8, color: '#2DD4BF' }}>
               {metrics.safeRate}%
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: '#71717A', marginTop: 6 }}>
               {isEn ? `External Incidents: ${metrics.hardshipRate}%` : `Insiden Eksternal: ${metrics.hardshipRate}%`}
             </div>
           </div>
 
-          <div className="m-card" style={{ padding: 15 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-muted)', fontSize: 12, fontWeight: 500 }}>
+          <div style={{ ...darkCardStyle, padding: 19 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#A1A1AA', fontSize: 12.5, fontWeight: 500 }}>
               {isEn ? 'Decision Quality' : 'Kualitas Keputusan'}
-              <Sparkles size={15} color="#0284C7" />
+              <Sparkles size={15} color="#38BDF8" />
             </div>
-            <div className="tabular-nums" style={{ fontSize: 25, fontWeight: 700, marginTop: 6, color: '#0284C7' }}>
+            <div className="tabular-nums" style={{ fontSize: 27, fontWeight: 700, marginTop: 8, color: '#38BDF8' }}>
               {metrics.avgDecisionQuality}
-              <span style={{ fontSize: 13, color: 'var(--ink-muted)', fontWeight: 500 }}>/100</span>
+              <span style={{ fontSize: 13.5, color: '#71717A', fontWeight: 500 }}>/100</span>
             </div>
-            <div style={{ fontSize: 11.5, color: '#0284C7', fontWeight: 500, marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: '#7DD3FC', fontWeight: 500, marginTop: 6 }}>
               Run #1: {metrics.attempt1DQ} → Run #2+: {metrics.attempt2PlusDQ}
             </div>
           </div>
 
-          <div className="m-card" style={{ padding: 15 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-muted)', fontSize: 12, fontWeight: 500 }}>
+          <div style={{ ...darkCardStyle, padding: 19 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#A1A1AA', fontSize: 12.5, fontWeight: 500 }}>
               {isEn ? 'Resilience Score' : 'Skor Ketahanan'}
-              <TrendingUp size={15} color="#4F46E5" />
+              <TrendingUp size={15} color="#818CF8" />
             </div>
-            <div className="tabular-nums" style={{ fontSize: 25, fontWeight: 700, marginTop: 6 }}>
+            <div className="tabular-nums" style={{ fontSize: 27, fontWeight: 700, marginTop: 8, color: '#FAFAFA' }}>
               {metrics.avgScore}
-              <span style={{ fontSize: 13, color: 'var(--ink-muted)', fontWeight: 500 }}>/100</span>
+              <span style={{ fontSize: 13.5, color: '#71717A', fontWeight: 500 }}>/100</span>
             </div>
-            <div style={{ fontSize: 11.5, color: '#4F46E5', fontWeight: 500, marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: '#A5B4FC', fontWeight: 500, marginTop: 6 }}>
               Run #1: {metrics.attempt1Avg} → Run #2+: {metrics.attempt2PlusAvg}
             </div>
           </div>
 
-          <div className="m-card" style={{ padding: 15 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-muted)', fontSize: 12, fontWeight: 500 }}>
+          <div style={{ ...darkCardStyle, padding: 19 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#A1A1AA', fontSize: 12.5, fontWeight: 500 }}>
               {isEn ? 'Decision Time' : 'Waktu Keputusan'}
-              <Clock size={15} color="#B45309" />
+              <Clock size={15} color="#FBBF24" />
             </div>
-            <div className="tabular-nums" style={{ fontSize: 25, fontWeight: 700, marginTop: 6 }}>
+            <div className="tabular-nums" style={{ fontSize: 27, fontWeight: 700, marginTop: 8, color: '#FAFAFA' }}>
               {metrics.avgDecisionSec}s
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: '#71717A', marginTop: 6 }}>
               {isEn ? 'Avg deliberation / turn' : 'Rata-rata berpikir / giliran'}
             </div>
           </div>
         </div>
 
-        {/* Module 2: Track 3 Social Equity Matrix (Tier Comparison) + Ending Distribution */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 12 }}>
-          <div className="m-card" style={{ padding: 16 }}>
-            <h2 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600 }}>
+        {/* Module 2: Track 3 Social Equity Matrix + Ending Distribution */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16 }}>
+          <div style={{ ...darkCardStyle, padding: 20 }}>
+            <h2 style={{ margin: '0 0 14px', fontSize: 14.5, fontWeight: 600, color: '#FAFAFA' }}>
               {isEn ? 'Track 3 Social Equity: Economic Tier Matrix' : 'Track 3 Social Equity: Perbandingan Tier Ekonomi'}
             </h2>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
               <thead>
-                <tr style={{ color: 'var(--ink-muted)', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-                  <th style={{ padding: '6px 4px', fontWeight: 500 }}>Tier</th>
-                  <th style={{ padding: '6px 4px', fontWeight: 500 }}>N</th>
-                  <th style={{ padding: '6px 4px', fontWeight: 500 }}>{isEn ? 'Dec. Quality' : 'Kualitas Kep.'}</th>
-                  <th style={{ padding: '6px 4px', fontWeight: 500 }}>{isEn ? 'Avg Cash' : 'Rata² Saldo'}</th>
-                  <th style={{ padding: '6px 4px', fontWeight: 500, textAlign: 'right' }}>{isEn ? 'Debt %' : 'Utang %'}</th>
+                <tr style={{ color: '#A1A1AA', textAlign: 'left', borderBottom: '1px solid #27272A' }}>
+                  <th style={{ padding: '8px 6px', fontWeight: 500 }}>Tier</th>
+                  <th style={{ padding: '8px 6px', fontWeight: 500 }}>N</th>
+                  <th style={{ padding: '8px 6px', fontWeight: 500 }}>{isEn ? 'Dec. Quality' : 'Kualitas Kep.'}</th>
+                  <th style={{ padding: '8px 6px', fontWeight: 500 }}>{isEn ? 'Avg Cash' : 'Rata² Saldo'}</th>
+                  <th style={{ padding: '8px 6px', fontWeight: 500, textAlign: 'right' }}>{isEn ? 'Debt %' : 'Utang %'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -936,12 +961,12 @@ export default function EducatorDashboardPage() {
                   const avgCash = row.n ? Math.round(row.cash / row.n) : 0
                   const debtPct = row.n ? Math.round((row.debtRuns / row.n) * 100) : 0
                   return (
-                    <tr key={key} style={{ borderBottom: '1px solid #F4F4F5' }}>
-                      <td style={{ padding: '8px 4px', fontWeight: 500 }}>{isEn ? lbl.en : lbl.id}</td>
-                      <td className="tabular-nums" style={{ padding: '8px 4px' }}>{row.n}</td>
-                      <td className="tabular-nums" style={{ padding: '8px 4px', color: '#0284C7', fontWeight: 600 }}>{row.n ? `${avgDQ}/100` : '—'}</td>
-                      <td className="tabular-nums" style={{ padding: '8px 4px' }}>{row.n ? formatIDR(avgCash) : '—'}</td>
-                      <td className="tabular-nums" style={{ padding: '8px 4px', textAlign: 'right', color: debtPct > 40 ? '#DC2626' : '#0F766E', fontWeight: 600 }}>
+                    <tr key={key} style={{ borderBottom: '1px solid #1F1F24' }}>
+                      <td style={{ padding: '11px 6px', fontWeight: 500, color: '#E4E4E7' }}>{isEn ? lbl.en : lbl.id}</td>
+                      <td className="tabular-nums" style={{ padding: '11px 6px', color: '#D4D4D8' }}>{row.n}</td>
+                      <td className="tabular-nums" style={{ padding: '11px 6px', color: '#38BDF8', fontWeight: 600 }}>{row.n ? `${avgDQ}/100` : '—'}</td>
+                      <td className="tabular-nums" style={{ padding: '11px 6px', color: '#E4E4E7' }}>{row.n ? formatIDR(avgCash) : '—'}</td>
+                      <td className="tabular-nums" style={{ padding: '11px 6px', textAlign: 'right', color: debtPct > 40 ? '#F87171' : '#34D399', fontWeight: 600 }}>
                         {row.n ? `${debtPct}%` : '—'}
                       </td>
                     </tr>
@@ -951,53 +976,53 @@ export default function EducatorDashboardPage() {
             </table>
           </div>
 
-          <div className="m-card" style={{ padding: 16 }}>
-            <h2 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600 }}>
+          <div style={{ ...darkCardStyle, padding: 20 }}>
+            <h2 style={{ margin: '0 0 14px', fontSize: 14.5, fontWeight: 600, color: '#FAFAFA' }}>
               {isEn ? 'Ending & SLIK OJK Distribution' : 'Distribusi Ending & SLIK OJK Kelas'}
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {(Object.keys(ENDING_LABEL) as EndingType[]).map((k) => {
                 const count = metrics.endingCounts[k]
                 const pct = metrics.total ? Math.round((count / metrics.total) * 100) : 0
                 return (
                   <div key={k}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4, color: '#D4D4D8' }}>
                       <span>{isEn ? ENDING_LABEL[k].en : ENDING_LABEL[k].id}</span>
-                      <span className="tabular-nums" style={{ fontWeight: 600 }}>{count} ({pct}%)</span>
+                      <span className="tabular-nums" style={{ fontWeight: 600, color: '#FAFAFA' }}>{count} ({pct}%)</span>
                     </div>
-                    <div style={{ height: 5, borderRadius: 2, background: '#F4F4F5', overflow: 'hidden' }}>
+                    <div style={{ height: 6, borderRadius: 2, background: '#232329', overflow: 'hidden' }}>
                       <div style={{ width: `${pct}%`, height: '100%', background: ENDING_LABEL[k].color }} />
                     </div>
                   </div>
                 )
               })}
             </div>
-            <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-              <span>SLIK OJK: <strong style={{ color: '#047857' }}>Kol 1 ({metrics.slikCounts.kol1})</strong></span>
-              <span><strong style={{ color: '#B45309' }}>Kol 2 ({metrics.slikCounts.kol2})</strong></span>
-              <span><strong style={{ color: '#DC2626' }}>Kol 3–5 ({metrics.slikCounts.kol35})</strong></span>
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #27272A', display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#A1A1AA' }}>
+              <span>SLIK OJK: <strong style={{ color: '#34D399' }}>Kol 1 ({metrics.slikCounts.kol1})</strong></span>
+              <span><strong style={{ color: '#FBBF24' }}>Kol 2 ({metrics.slikCounts.kol2})</strong></span>
+              <span><strong style={{ color: '#F87171' }}>Kol 3–5 ({metrics.slikCounts.kol35})</strong></span>
             </div>
           </div>
         </div>
 
         {/* Module 3: Behavioral Triggers + Archetypes + Judol/Scam Funnel */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 }}>
-          <div className="m-card" style={{ padding: 16 }}>
-            <h2 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+          <div style={{ ...darkCardStyle, padding: 20 }}>
+            <h2 style={{ margin: '0 0 14px', fontSize: 14.5, fontWeight: 600, color: '#FAFAFA' }}>
               {isEn ? 'Detected Behavioral Triggers' : 'Pola Kerentanan Dominan Kelas'}
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               {VULN_KEYS.map((key) => {
                 const count = metrics.vulnCounts[key]
                 const pct = metrics.total > 0 ? Math.round((count / metrics.total) * 100) : 0
                 return (
                   <div key={key}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4, color: '#D4D4D8' }}>
                       <span>{isEn ? VULNERABILITY_LABELS[key].en : VULNERABILITY_LABELS[key].id}</span>
-                      <span className="tabular-nums" style={{ fontWeight: 600 }}>{count} ({pct}%)</span>
+                      <span className="tabular-nums" style={{ fontWeight: 600, color: '#FAFAFA' }}>{count} ({pct}%)</span>
                     </div>
-                    <div style={{ height: 5, borderRadius: 2, background: '#F4F4F5', overflow: 'hidden' }}>
-                      <div style={{ width: `${pct}%`, height: '100%', background: '#4F46E5' }} />
+                    <div style={{ height: 6, borderRadius: 2, background: '#232329', overflow: 'hidden' }}>
+                      <div style={{ width: `${pct}%`, height: '100%', background: '#818CF8' }} />
                     </div>
                   </div>
                 )
@@ -1005,11 +1030,11 @@ export default function EducatorDashboardPage() {
             </div>
           </div>
 
-          <div className="m-card" style={{ padding: 16 }}>
-            <h2 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600 }}>
+          <div style={{ ...darkCardStyle, padding: 20 }}>
+            <h2 style={{ margin: '0 0 14px', fontSize: 14.5, fontWeight: 600, color: '#FAFAFA' }}>
               {isEn ? 'Financial Archetypes & Cashflow Split' : 'Arketipe Finansial & Struktur Arus Kas'}
             </h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 14 }}>
               {(Object.keys(ARCHETYPE_LABEL) as FinancialArchetypeId[]).map((id) => {
                 const n = metrics.archetypeCounts[id] ?? 0
                 if (n === 0) return null
@@ -1017,11 +1042,13 @@ export default function EducatorDashboardPage() {
                   <span
                     key={id}
                     style={{
+                      display: 'inline-block',
+                      whiteSpace: 'nowrap',
                       fontSize: 11.5,
-                      padding: '3px 7px',
+                      padding: '4px 8px',
                       borderRadius: 2,
-                      border: '1px solid #E4E4E7',
-                      background: '#FAFAFA',
+                      border: '1px solid #2E2E33',
+                      background: '#1C1C21',
                       color: ARCHETYPE_LABEL[id].color,
                       fontWeight: 500,
                     }}
@@ -1032,22 +1059,22 @@ export default function EducatorDashboardPage() {
               })}
             </div>
             {totalCashTracked > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 9, fontSize: 12.5 }}>
                 {[
-                  { label: isEn ? 'Emergencies' : 'Darurat', val: metrics.cashTotals.emergency, color: '#DC2626' },
-                  { label: isEn ? 'Daily Food' : 'Makan & Harian', val: metrics.cashTotals.daily_food, color: '#0284C7' },
-                  { label: isEn ? 'Hobby & Fun' : 'Hiburan & Hobi', val: metrics.cashTotals.hobby_fun, color: '#D97706' },
-                  { label: isEn ? 'Social & Family' : 'Relasi & Keluarga', val: metrics.cashTotals.social_family, color: '#0F766E' },
-                  { label: isEn ? 'Debt & Scam Loss' : 'Utang & Scam', val: metrics.cashTotals.debt_fees, color: '#7C3AED' },
+                  { label: isEn ? 'Emergencies' : 'Darurat', val: metrics.cashTotals.emergency, color: '#F87171' },
+                  { label: isEn ? 'Daily Food' : 'Makan & Harian', val: metrics.cashTotals.daily_food, color: '#38BDF8' },
+                  { label: isEn ? 'Hobby & Fun' : 'Hiburan & Hobi', val: metrics.cashTotals.hobby_fun, color: '#FBBF24' },
+                  { label: isEn ? 'Social & Family' : 'Relasi & Keluarga', val: metrics.cashTotals.social_family, color: '#2DD4BF' },
+                  { label: isEn ? 'Debt & Scam Loss' : 'Utang & Scam', val: metrics.cashTotals.debt_fees, color: '#C084FC' },
                 ].map((c) => {
                   const pct = Math.round((c.val / totalCashTracked) * 100)
                   return (
                     <div key={c.label}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, color: '#D4D4D8' }}>
                         <span>{c.label}</span>
-                        <span className="tabular-nums" style={{ fontWeight: 600 }}>{pct}%</span>
+                        <span className="tabular-nums" style={{ fontWeight: 600, color: '#FAFAFA' }}>{pct}%</span>
                       </div>
-                      <div style={{ height: 5, borderRadius: 2, background: '#F4F4F5', overflow: 'hidden' }}>
+                      <div style={{ height: 6, borderRadius: 2, background: '#232329', overflow: 'hidden' }}>
                         <div style={{ width: `${pct}%`, height: '100%', background: c.color }} />
                       </div>
                     </div>
@@ -1055,57 +1082,57 @@ export default function EducatorDashboardPage() {
                 })}
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+              <div style={{ fontSize: 12.5, color: '#71717A' }}>
                 {isEn ? 'Complete runs to aggregate class cashflow.' : 'Selesaikan run untuk melihat agregat arus kas.'}
               </div>
             )}
           </div>
 
-          <div className="m-card" style={{ padding: 16 }}>
-            <h2 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600 }}>
+          <div style={{ ...darkCardStyle, padding: 20 }}>
+            <h2 style={{ margin: '0 0 14px', fontSize: 14.5, fontWeight: 600, color: '#FAFAFA' }}>
               {isEn ? 'Gambling & Scam Exposure Funnel' : 'Corong Paparan Judol & Scam'}
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12.5 }}>
               {[
-                { label: isEn ? 'Zero Gambling Exposure' : 'Bebas Paparan Judol', val: metrics.judolFunnel.none, color: '#0F766E' },
-                { label: isEn ? 'Witnessed Only (Peer Group)' : 'Hanya Menyaksikan (Tongkrongan)', val: metrics.judolFunnel.witnessed, color: '#0284C7' },
-                { label: isEn ? 'Tried on Friend’s Phone (Rp0)' : 'Coba di HP Kating (Rp0)', val: metrics.judolFunnel.other_phone, color: '#D97706' },
-                { label: isEn ? 'Bet Own Money' : 'Deposit Uang Sendiri', val: metrics.judolFunnel.own_money, color: '#DC2626' },
-                { label: isEn ? 'Stopped After Involvement' : 'Berhasil Berhenti Setelah Coba', val: metrics.judolFunnel.stopped, color: '#4F46E5' },
+                { label: isEn ? 'Zero Gambling Exposure' : 'Bebas Paparan Judol', val: metrics.judolFunnel.none, color: '#2DD4BF' },
+                { label: isEn ? 'Witnessed Only (Peer Group)' : 'Hanya Menyaksikan (Tongkrongan)', val: metrics.judolFunnel.witnessed, color: '#38BDF8' },
+                { label: isEn ? 'Tried on Friend’s Phone (Rp0)' : 'Coba di HP Kating (Rp0)', val: metrics.judolFunnel.other_phone, color: '#FBBF24' },
+                { label: isEn ? 'Bet Own Money' : 'Deposit Uang Sendiri', val: metrics.judolFunnel.own_money, color: '#F87171' },
+                { label: isEn ? 'Stopped After Involvement' : 'Berhasil Berhenti Setelah Coba', val: metrics.judolFunnel.stopped, color: '#A78BFA' },
               ].map((step) => {
                 const pct = metrics.total ? Math.round((step.val / metrics.total) * 100) : 0
                 return (
                   <div key={step.label}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, color: '#D4D4D8' }}>
                       <span>{step.label}</span>
-                      <span className="tabular-nums" style={{ fontWeight: 600 }}>{step.val} ({pct}%)</span>
+                      <span className="tabular-nums" style={{ fontWeight: 600, color: '#FAFAFA' }}>{step.val} ({pct}%)</span>
                     </div>
-                    <div style={{ height: 5, borderRadius: 2, background: '#F4F4F5', overflow: 'hidden' }}>
+                    <div style={{ height: 6, borderRadius: 2, background: '#232329', overflow: 'hidden' }}>
                       <div style={{ width: `${pct}%`, height: '100%', background: step.color }} />
                     </div>
                   </div>
                 )
               })}
             </div>
-            <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 12, color: '#B45309' }}>
+            <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid #27272A', fontSize: 12.5, color: '#FBBF24' }}>
               {isEn ? `Fell for Scam / Money Mule: ${metrics.scamRate}%` : `Terjebak Scam / Rekening Transit: ${metrics.scamRate}%`}
             </div>
           </div>
         </div>
 
-        {/* Module 4 & 5: Most-Failed Scenarios (Class Blind Spots) + In-Progress / At-Risk Watchlist */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 12 }}>
-          <div className="m-card" style={{ padding: 16 }}>
-            <h2 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <AlertTriangle size={14} color="#B45309" />
+        {/* Module 4 & 5: Most-Failed Scenarios + In-Progress / At-Risk Watchlist */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16 }}>
+          <div style={{ ...darkCardStyle, padding: 20 }}>
+            <h2 style={{ margin: '0 0 12px', fontSize: 14.5, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 7, color: '#FAFAFA' }}>
+              <AlertTriangle size={15} color="#FBBF24" />
               {isEn ? 'Top Class Blind Spots (Most-Failed Scenarios)' : 'Skenario Paling Sering Menjebak di Kelas'}
             </h2>
             {metrics.blindSpots.length === 0 ? (
-              <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+              <div style={{ fontSize: 12.5, color: '#71717A' }}>
                 {isEn ? 'No high-risk scenario slips recorded in this filtered cohort.' : 'Belum ada skenario berisiko tinggi yang terpeleset pada filter ini.'}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {metrics.blindSpots.map((b, idx) => (
                   <div
                     key={b.title}
@@ -1113,18 +1140,20 @@ export default function EducatorDashboardPage() {
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: 10,
-                      padding: '8px 10px',
+                      gap: 12,
+                      padding: '10px 12px',
                       borderRadius: 2,
-                      background: '#FAFAFA',
-                      border: '1px solid #E4E4E7',
+                      background: '#1C1C21',
+                      border: '1px solid #2A2A30',
                       fontSize: 12.5,
+                      color: '#E4E4E7',
                     }}
                   >
                     <span>
-                      <strong>#{idx + 1}</strong> {b.title}
+                      <strong style={{ color: '#A1A1AA', marginRight: 6 }}>#{idx + 1}</strong>
+                      {b.title}
                     </span>
-                    <span className="tabular-nums" style={{ fontWeight: 600, color: '#DC2626', flexShrink: 0 }}>
+                    <span className="tabular-nums" style={{ fontWeight: 600, color: '#F87171', flexShrink: 0, whiteSpace: 'nowrap' }}>
                       {b.count}× ({b.pct}%)
                     </span>
                   </div>
@@ -1133,21 +1162,21 @@ export default function EducatorDashboardPage() {
             )}
           </div>
 
-          <div className="m-card" style={{ padding: 16 }}>
-            <h2 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Activity size={14} color="#0F766E" />
+          <div style={{ ...darkCardStyle, padding: 20 }}>
+            <h2 style={{ margin: '0 0 12px', fontSize: 14.5, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 7, color: '#FAFAFA' }}>
+              <Activity size={15} color="#2DD4BF" />
               {isEn ? 'In-Progress Sessions & At-Risk Watchlist' : 'Sesi Sedang Berjalan & Pantauan Risiko Tinggi'}
             </h2>
             {activeSessions.length > 0 && (
-              <div style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 600, color: '#0F766E', marginBottom: 5 }}>
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: '#2DD4BF', marginBottom: 7 }}>
                   {isEn ? `Currently Playing (${activeSessions.length})` : `Sedang Bermain (${activeSessions.length})`}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                   {activeSessions.slice(0, 4).map((s, idx) => (
-                    <div key={s.userId} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', padding: '5px 8px', background: '#F0FDFA', borderRadius: 2 }}>
+                    <div key={s.userId} style={{ fontSize: 12.5, display: 'flex', justifyContent: 'space-between', padding: '8px 11px', background: 'rgba(20, 184, 166, 0.1)', border: '1px solid rgba(20, 184, 166, 0.25)', borderRadius: 2, color: '#E4E4E7' }}>
                       <span>{anonymize ? `Mhs Aktif #${idx + 1}` : s.playerName} {s.classCode ? `(${s.classCode})` : ''}</span>
-                      <span className="tabular-nums" style={{ color: '#0F766E', fontWeight: 500 }}>
+                      <span className="tabular-nums" style={{ color: '#5EEAD4', fontWeight: 500, whiteSpace: 'nowrap' }}>
                         Bln {s.month} · Tgl {s.day} · Stres {s.stress}%
                       </span>
                     </div>
@@ -1155,34 +1184,37 @@ export default function EducatorDashboardPage() {
                 </div>
               </div>
             )}
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: '#B91C1C', marginBottom: 5 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#F87171', marginBottom: 7 }}>
               {isEn ? `At-Risk Completed Runs (${metrics.atRiskRuns.length})` : `Perlu Diskusi Reflektif (${metrics.atRiskRuns.length})`}
             </div>
             {metrics.atRiskRuns.length === 0 ? (
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+              <div style={{ fontSize: 12.5, color: '#71717A' }}>
                 {isEn ? 'No high-risk runs detected in this view.' : 'Tidak ada run berisiko tinggi pada filter ini.'}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                 {metrics.atRiskRuns.slice(0, 4).map((r, i) => (
                   <button
                     key={r.id}
                     type="button"
-                    onClick={() => setSelectedRun(r)}
+                    onClick={() => jumpToRunRow(r.id)}
                     style={{
                       textAlign: 'left',
-                      fontSize: 12,
+                      fontSize: 12.5,
                       display: 'flex',
                       justifyContent: 'space-between',
-                      padding: '6px 8px',
-                      background: '#FEF2F2',
-                      border: '1px solid #FECACA',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '9px 11px',
+                      background: 'rgba(239, 68, 68, 0.1)',
+                      border: '1px solid rgba(239, 68, 68, 0.28)',
                       borderRadius: 2,
+                      color: '#F4F4F5',
                       cursor: 'pointer',
                     }}
                   >
                     <span style={{ fontWeight: 500 }}>{displayStudentName(r, i)}</span>
-                    <span style={{ color: '#B91C1C' }}>
+                    <span style={{ color: '#FCA5A5', whiteSpace: 'nowrap' }}>
                       {isEn ? ENDING_LABEL[r.ending].en : ENDING_LABEL[r.ending].id} · Stres {r.finalStress}%
                     </span>
                   </button>
@@ -1192,30 +1224,31 @@ export default function EducatorDashboardPage() {
           </div>
         </div>
 
-        {/* Module 6: Interactive Student Session Log (Click any row for Drill-Down Modal!) */}
-        <div className="m-card" style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '13px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ margin: 0, fontSize: 14.5, fontWeight: 600 }}>
-              {isEn ? 'Student Session Log (Click row for details)' : 'Log Sesi Mahasiswa (Klik baris untuk detail)'}
+        {/* Module 6: Student Session Log with Separate Major & Living + Inline Accordion */}
+        <div style={{ ...darkCardStyle, overflow: 'hidden' }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid #27272A', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: '#FAFAFA' }}>
+              {isEn ? 'Student Session Log' : 'Log Sesi Mahasiswa'}
             </h2>
-            <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+            <span style={{ fontSize: 12.5, color: '#A1A1AA' }}>
               {dataset.length} {isEn ? 'sessions' : 'sesi'}
             </span>
           </div>
 
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
-                <tr style={{ background: '#FAFAFA', textAlign: 'left', color: 'var(--ink-muted)' }}>
-                  <th style={{ padding: '10px 16px', fontWeight: 500 }}>{isEn ? 'Student' : 'Mahasiswa'}</th>
-                  <th style={{ padding: '10px 10px', fontWeight: 500 }}>{isEn ? 'Major · Living' : 'Jurusan · Tinggal'}</th>
-                  <th style={{ padding: '10px 10px', fontWeight: 500 }}>Run</th>
-                  <th style={{ padding: '10px 10px', fontWeight: 500 }}>{isEn ? 'Trigger Pattern' : 'Kerentanan'}</th>
-                  <th style={{ padding: '10px 10px', fontWeight: 500 }}>{isEn ? 'Outcome' : 'Hasil'}</th>
-                  <th style={{ padding: '10px 10px', fontWeight: 500 }}>SLIK</th>
-                  <th style={{ padding: '10px 10px', fontWeight: 500 }}>{isEn ? 'Final Debt' : 'Utang Akhir'}</th>
-                  <th style={{ padding: '10px 10px', fontWeight: 500 }}>{isEn ? 'Dec. Quality' : 'Kualitas Kep.'}</th>
-                  <th style={{ padding: '10px 16px', fontWeight: 500, textAlign: 'right' }}>{t.score}</th>
+                <tr style={{ background: '#111114', textAlign: 'left', color: '#A1A1AA', borderBottom: '1px solid #27272A' }}>
+                  <th style={{ padding: '13px 16px 13px 20px', fontWeight: 500 }}>{isEn ? 'Student' : 'Mahasiswa'}</th>
+                  <th style={{ padding: '13px 12px', fontWeight: 500 }}>{isEn ? 'Major' : 'Jurusan'}</th>
+                  <th style={{ padding: '13px 12px', fontWeight: 500 }}>{isEn ? 'Living' : 'Tinggal'}</th>
+                  <th style={{ padding: '13px 12px', fontWeight: 500 }}>Run</th>
+                  <th style={{ padding: '13px 12px', fontWeight: 500 }}>{isEn ? 'Trigger Pattern' : 'Kerentanan'}</th>
+                  <th style={{ padding: '13px 12px', fontWeight: 500 }}>{isEn ? 'Outcome' : 'Hasil'}</th>
+                  <th style={{ padding: '13px 12px', fontWeight: 500 }}>SLIK</th>
+                  <th style={{ padding: '13px 12px', fontWeight: 500 }}>{isEn ? 'Final Debt' : 'Utang Akhir'}</th>
+                  <th style={{ padding: '13px 12px', fontWeight: 500 }}>{isEn ? 'Dec. Quality' : 'Kualitas Kep.'}</th>
+                  <th style={{ padding: '13px 20px 13px 12px', fontWeight: 500, textAlign: 'right' }}>{t.score}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1233,51 +1266,140 @@ export default function EducatorDashboardPage() {
                       : isEn
                         ? 'Disciplined'
                         : 'Terkendali'
+                  const isExpanded = expandedRunId === row.id
 
                   return (
-                    <tr
-                      key={row.id}
-                      onClick={() => setSelectedRun(row)}
-                      style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }}
-                    >
-                      <td style={{ padding: '10px 16px', fontWeight: 500 }}>
-                        {displayStudentName(row, idx)}
-                        {row.classCode && (
-                          <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 2, background: '#ECFDF5', color: '#047857', marginLeft: 5 }}>
-                            {row.classCode}
+                    <Fragment key={row.id}>
+                      <tr
+                        id={`edu-row-${row.id}`}
+                        onClick={() => setExpandedRunId(isExpanded ? null : row.id)}
+                        style={{
+                          borderTop: '1px solid #222227',
+                          background: isExpanded ? '#1A1A20' : 'transparent',
+                          cursor: 'pointer',
+                          transition: 'background 0.12s ease',
+                        }}
+                      >
+                        <td style={{ padding: '13px 16px 13px 20px', fontWeight: 500, color: '#FAFAFA', whiteSpace: 'nowrap' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                            {isExpanded ? <ChevronDown size={14} color="#2DD4BF" /> : <ChevronRight size={14} color="#71717A" />}
+                            <span>{displayStudentName(row, idx)}</span>
+                            {row.classCode && (
+                              <span style={{ display: 'inline-block', whiteSpace: 'nowrap', fontSize: 10.5, padding: '2px 6px', borderRadius: 2, background: 'rgba(16,185,129,0.14)', color: '#34D399' }}>
+                                {row.classCode}
+                              </span>
+                            )}
+                            {row.isDemoSeed && (
+                              <span style={{ display: 'inline-block', whiteSpace: 'nowrap', fontSize: 10.5, padding: '2px 6px', borderRadius: 2, background: '#232329', color: '#A1A1AA' }}>
+                                Demo
+                              </span>
+                            )}
                           </span>
-                        )}
-                        {row.isDemoSeed && (
-                          <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 2, background: '#F4F4F5', color: '#71717A', marginLeft: 4 }}>
-                            Demo
+                        </td>
+                        <td style={{ padding: '13px 12px', color: '#D4D4D8', whiteSpace: 'nowrap' }}>{majorLabel}</td>
+                        <td style={{ padding: '13px 12px', color: '#A1A1AA', whiteSpace: 'nowrap' }}>{livingLabel}</td>
+                        <td className="tabular-nums" style={{ padding: '13px 12px', color: '#D4D4D8', whiteSpace: 'nowrap' }}>#{row.attemptNumber}</td>
+                        <td style={{ padding: '13px 12px', color: row.dominantVulnerability && row.dominantVulnerability !== 'none' ? '#A5B4FC' : '#71717A', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                          {vulnText}
+                        </td>
+                        <td style={{ padding: '13px 12px', whiteSpace: 'nowrap' }}>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              whiteSpace: 'nowrap',
+                              fontSize: 11.5,
+                              fontWeight: 500,
+                              padding: '4px 9px',
+                              borderRadius: 3,
+                              background: badge.bg,
+                              border: `1px solid ${badge.border}`,
+                              color: badge.color,
+                              lineHeight: 1.25,
+                            }}
+                          >
+                            {isEn ? badge.en : badge.id}
                           </span>
-                        )}
-                      </td>
-                      <td style={{ padding: '10px 10px', color: 'var(--ink-secondary)' }}>
-                        {majorLabel} · {livingLabel}
-                      </td>
-                      <td className="tabular-nums" style={{ padding: '10px 10px' }}>#{row.attemptNumber}</td>
-                      <td style={{ padding: '10px 10px', color: row.dominantVulnerability && row.dominantVulnerability !== 'none' ? '#4F46E5' : 'var(--ink-muted)', fontWeight: 500 }}>
-                        {vulnText}
-                      </td>
-                      <td style={{ padding: '10px 10px' }}>
-                        <span style={{ fontSize: 11, fontWeight: 500, padding: '2px 7px', borderRadius: 2, background: badge.bg, color: badge.color }}>
-                          {isEn ? badge.en : badge.id}
-                        </span>
-                      </td>
-                      <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 500 }}>
-                        {row.slikCode ?? 'Kol 1'}
-                      </td>
-                      <td className="tabular-nums" style={{ padding: '10px 10px', fontWeight: 500, color: row.finalDebt > 0 ? '#DC2626' : '#0F766E' }}>
-                        {formatIDR(row.finalDebt)}
-                      </td>
-                      <td className="tabular-nums" style={{ padding: '10px 10px', fontWeight: 500, color: '#0284C7' }}>
-                        {row.decisionQualityScore ?? row.resilienceScore}/100
-                      </td>
-                      <td className="tabular-nums" style={{ padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>
-                        {row.resilienceScore}/100
-                      </td>
-                    </tr>
+                        </td>
+                        <td style={{ padding: '13px 12px', fontSize: 12.5, fontWeight: 500, color: '#E4E4E7', whiteSpace: 'nowrap' }}>
+                          {row.slikCode ?? 'Kol 1'}
+                        </td>
+                        <td className="tabular-nums" style={{ padding: '13px 12px', fontWeight: 500, color: row.finalDebt > 0 ? '#F87171' : '#34D399', whiteSpace: 'nowrap' }}>
+                          {formatIDR(row.finalDebt)}
+                        </td>
+                        <td className="tabular-nums" style={{ padding: '13px 12px', fontWeight: 600, color: '#38BDF8', whiteSpace: 'nowrap' }}>
+                          {row.decisionQualityScore ?? row.resilienceScore}/100
+                        </td>
+                        <td className="tabular-nums" style={{ padding: '13px 20px 13px 12px', textAlign: 'right', fontWeight: 600, color: '#FAFAFA', whiteSpace: 'nowrap' }}>
+                          {row.resilienceScore}/100
+                        </td>
+                      </tr>
+
+                      {/* Inline Accordion Details Row */}
+                      {isExpanded && (
+                        <tr style={{ background: '#101014', borderTop: '1px solid #23232A' }}>
+                          <td colSpan={10} style={{ padding: '18px 24px 20px 42px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 14 }}>
+                              <div style={{ padding: 14, background: '#16161B', border: '1px solid #27272A', borderRadius: 2 }}>
+                                <div style={{ fontSize: 11.5, color: '#A1A1AA', marginBottom: 4 }}>{isEn ? 'Profile & Tier' : 'Profil & Tier'}</div>
+                                <div style={{ fontSize: 13.5, fontWeight: 600, color: '#FAFAFA' }}>
+                                  {TIER_LABEL[row.personaId]?.[isEn ? 'en' : 'id'] ?? row.personaId}
+                                </div>
+                                <div style={{ fontSize: 12, color: '#A1A1AA', marginTop: 4 }}>
+                                  {row.archetype ? (isEn ? ARCHETYPE_LABEL[row.archetype].en : ARCHETYPE_LABEL[row.archetype].id) : '—'} · {row.unbudgetedMode ? (isEn ? 'Single Balance' : 'Tanpa Pos') : (isEn ? 'Budgeted' : 'Pakai Pos')}
+                                </div>
+                              </div>
+
+                              <div style={{ padding: 14, background: '#16161B', border: '1px solid #27272A', borderRadius: 2 }}>
+                                <div style={{ fontSize: 11.5, color: '#A1A1AA', marginBottom: 4 }}>{isEn ? 'Final Financial Position' : 'Posisi Keuangan Akhir'}</div>
+                                <div className="tabular-nums" style={{ fontSize: 14, fontWeight: 700, color: '#2DD4BF' }}>
+                                  {formatIDR(row.finalBalance + row.finalSavings)}
+                                </div>
+                                <div style={{ fontSize: 12, color: row.finalDebt > 0 ? '#F87171' : '#A1A1AA', marginTop: 4 }}>
+                                  {isEn ? 'Debt:' : 'Utang:'} {formatIDR(row.finalDebt)} · {isEn ? 'External Incidents:' : 'Insiden Eksternal:'} {row.externalHardship ?? 0}
+                                </div>
+                              </div>
+
+                              <div style={{ padding: 14, background: '#16161B', border: '1px solid #27272A', borderRadius: 2 }}>
+                                <div style={{ fontSize: 11.5, color: '#A1A1AA', marginBottom: 4 }}>{isEn ? 'Life Pillars' : '3 Pilar Kehidupan'}</div>
+                                <div style={{ fontSize: 12.5, color: '#E4E4E7', display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+                                  <span>SLIK: <strong>{row.slikCode ?? 'Kol 1'}</strong></span>
+                                  <span>{isEn ? 'Academic' : 'Akademik'}: <strong>{row.academicGrade ?? 'A-'}</strong></span>
+                                  <span>{isEn ? 'Social' : 'Relasi'}: <strong>{row.socialStatus ?? 'Hangat'}</strong></span>
+                                  <span>{isEn ? 'Stress' : 'Stres'}: <strong>{row.finalStress}%</strong></span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {row.keyDecisions && row.keyDecisions.length > 0 ? (
+                              <div>
+                                <div style={{ fontSize: 12.5, fontWeight: 600, color: '#D4D4D8', marginBottom: 8 }}>
+                                  {isEn ? 'Highest-Impact Decisions' : 'Keputusan Paling Berdampak'}
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
+                                  {row.keyDecisions.map((d, i) => (
+                                    <div key={i} style={{ padding: '10px 12px', borderRadius: 2, background: '#16161B', border: '1px solid #27272A', fontSize: 12 }}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 500, color: '#FAFAFA' }}>
+                                        <span>Bln {d.month} Tgl {d.day} · {d.title}</span>
+                                        <span className="tabular-nums" style={{ color: d.balanceDelta < 0 ? '#F87171' : '#34D399', whiteSpace: 'nowrap' }}>
+                                          {d.balanceDelta !== 0 ? `${d.balanceDelta > 0 ? '+' : ''}${formatIDR(d.balanceDelta)}` : d.debtDelta > 0 ? `Utang +${formatIDR(d.debtDelta)}` : 'Rp0'}
+                                        </span>
+                                      </div>
+                                      <div style={{ color: '#A1A1AA', marginTop: 4 }}>{d.choiceLabel}</div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : (
+                              <div style={{ fontSize: 12, color: '#71717A' }}>
+                                {isEn
+                                  ? 'Detailed per-turn decision highlights appear automatically for newly completed live runs.'
+                                  : 'Rincian keputusan paling berdampak muncul otomatis untuk sesi live yang baru diselesaikan.'}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   )
                 })}
               </tbody>
@@ -1285,94 +1407,6 @@ export default function EducatorDashboardPage() {
           </div>
         </div>
       </main>
-
-      {/* Drill-Down Modal */}
-      {selectedRun && (
-        <div
-          onClick={() => setSelectedRun(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 50,
-            background: 'rgba(9, 9, 11, 0.72)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 20,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="m-card"
-            style={{
-              width: '100%',
-              maxWidth: 540,
-              maxHeight: '85vh',
-              overflowY: 'auto',
-              padding: 20,
-              background: '#FFFFFF',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div>
-                <div style={{ fontSize: 16, fontWeight: 600 }}>
-                  {anonymize ? (isEn ? 'Student Run Detail' : 'Detail Sesi Mahasiswa') : selectedRun.playerName} · Run #{selectedRun.attemptNumber}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                  {TIER_LABEL[selectedRun.personaId]?.[isEn ? 'en' : 'id'] ?? selectedRun.personaId}
-                  {selectedRun.classCode ? ` · ${selectedRun.classCode}` : ''}
-                </div>
-              </div>
-              <button type="button" onClick={() => setSelectedRun(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                <X size={18} />
-              </button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
-              <div style={{ padding: 10, background: '#FAFAFA', border: '1px solid #E4E4E7', borderRadius: 2 }}>
-                <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{isEn ? 'Final Cash' : 'Saldo Akhir'}</div>
-                <div className="tabular-nums" style={{ fontSize: 14, fontWeight: 700 }}>{formatIDR(selectedRun.finalBalance + selectedRun.finalSavings)}</div>
-              </div>
-              <div style={{ padding: 10, background: '#FAFAFA', border: '1px solid #E4E4E7', borderRadius: 2 }}>
-                <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{isEn ? 'Final Debt' : 'Utang Akhir'}</div>
-                <div className="tabular-nums" style={{ fontSize: 14, fontWeight: 700, color: selectedRun.finalDebt > 0 ? '#DC2626' : '#0F766E' }}>{formatIDR(selectedRun.finalDebt)}</div>
-              </div>
-              <div style={{ padding: 10, background: '#FAFAFA', border: '1px solid #E4E4E7', borderRadius: 2 }}>
-                <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{isEn ? 'Decision Quality' : 'Kualitas Kep.'}</div>
-                <div className="tabular-nums" style={{ fontSize: 14, fontWeight: 700, color: '#0284C7' }}>{selectedRun.decisionQualityScore ?? selectedRun.resilienceScore}/100</div>
-              </div>
-            </div>
-
-            <div style={{ fontSize: 12.5, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 14 }}>
-              <div>SLIK OJK: <strong>{selectedRun.slikCode ?? 'Kol 1'}</strong></div>
-              <div>{isEn ? 'Academic' : 'Akademik'}: <strong>{selectedRun.academicGrade ?? 'A-'}</strong></div>
-              <div>{isEn ? 'Social' : 'Relasi'}: <strong>{selectedRun.socialStatus ?? 'Hangat'}</strong></div>
-              <div>{isEn ? 'Final Stress' : 'Stres Akhir'}: <strong>{selectedRun.finalStress}%</strong></div>
-            </div>
-
-            {selectedRun.keyDecisions && selectedRun.keyDecisions.length > 0 && (
-              <div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>
-                  {isEn ? 'Highest-Impact Decisions' : 'Keputusan Paling Berdampak'}
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {selectedRun.keyDecisions.map((d, i) => (
-                    <div key={i} style={{ padding: '7px 9px', borderRadius: 2, background: '#FAFAFA', border: '1px solid #E4E4E7', fontSize: 12 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 500 }}>
-                        <span>Bln {d.month} Tgl {d.day} · {d.title}</span>
-                        <span className="tabular-nums" style={{ color: d.balanceDelta < 0 ? '#DC2626' : '#0F766E' }}>
-                          {d.balanceDelta !== 0 ? `${d.balanceDelta > 0 ? '+' : ''}${formatIDR(d.balanceDelta)}` : d.debtDelta > 0 ? `Utang +${formatIDR(d.debtDelta)}` : 'Rp0'}
-                        </span>
-                      </div>
-                      <div style={{ color: 'var(--ink-muted)', marginTop: 2 }}>{d.choiceLabel}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   )
 }
