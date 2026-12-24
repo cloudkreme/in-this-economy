@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { reflection } from '../../engine/adaptive'
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ChevronDown,
   ChevronUp,
   Compass,
@@ -54,7 +55,7 @@ const LEDGER_CATEGORY_META: Record<
   loss_scam: { id: 'Kerugian & insiden', en: 'Losses & incidents', color: '#EF4444' },
 }
 
-type AccordionKey = 'cashflow' | 'turningPoints' | 'profile' | 'whatIf' | 'xray'
+type AccordionKey = 'cashflow' | 'turningPoints' | 'profile' | 'compare' | 'whatIf' | 'xray'
 
 const calmCardStyle: React.CSSProperties = {
   background: '#131519',
@@ -79,6 +80,13 @@ export default function DebriefScreen() {
   const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null)
   const [selectedWhatIf, setSelectedWhatIf] = useState<string | null>(null)
   const [showAllDecisions, setShowAllDecisions] = useState(false)
+  const [compareRunId, setCompareRunId] = useState<string | null>(previousRun?.id ?? null)
+
+  const comparablePastRuns = useMemo(() => runs.slice(1, 6), [runs])
+  const comparedRun = useMemo(
+    () => comparablePastRuns.find((r) => r.id === compareRunId) ?? previousRun,
+    [comparablePastRuns, compareRunId, previousRun]
+  )
 
   const toggleSection = (key: AccordionKey) => {
     setOpenSection((prev) => (prev === key ? null : key))
@@ -577,6 +585,15 @@ export default function DebriefScreen() {
           >
             {game.aiDebrief}
           </p>
+          <div style={{ fontSize: 10.5, color: '#71717A', lineHeight: 1.45 }}>
+            {game.aiDebriefMode === 'gemini_guarded'
+              ? isEn
+                ? 'Adaptive reflection via Gemini 3.5 Flash-Lite · light AI usage capped for free-plan portfolio quota.'
+                : 'Refleksi adaptif oleh Gemini 3.5 Flash-Lite · pemakaian AI dibatasi ringan (free plan portofolio).'
+              : isEn
+                ? 'Deterministic reflection active · AI calls are intentionally capped for free-plan portfolio quota.'
+                : 'Refleksi deterministik aktif · pemakaian AI sengaja dibatasi ringan (free plan portofolio).'}
+          </div>
         </div>
 
         {/* 2. One Calm, Unified Snapshot Card (Replaces 8 crowded micro-cards!) */}
@@ -999,81 +1016,315 @@ export default function DebriefScreen() {
                     </p>
                   )}
                 </div>
-
-                {previousRun && (
-                  <div style={{ paddingTop: 12, borderTop: '1px solid #22252D', fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, color: '#9CA3AF', marginBottom: 8 }}>
-                      {previousRun.attemptNumber === game.attemptNumber
-                        ? isEn ? 'Previous Run vs This Run' : 'Run Sebelumnya vs Run Ini'
-                        : `Run #${previousRun.attemptNumber} vs Run #${game.attemptNumber}`}
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-                      <span style={{ color: '#8B92A0' }}>{t.score}</span>
-                      <span className="tabular-nums" style={{ textAlign: 'right', color: '#9CA3AF' }}>{previousRun.resilienceScore}</span>
-                      <span className="tabular-nums" style={{ textAlign: 'right', fontWeight: 600, color: '#FAFAFA' }}>{game.resilienceScore}</span>
-                      <span style={{ color: '#8B92A0' }}>{t.debt}</span>
-                      <span className="tabular-nums" style={{ textAlign: 'right', color: '#9CA3AF' }}>{formatIDR(previousRun.finalDebt)}</span>
-                      <span className="tabular-nums" style={{ textAlign: 'right', fontWeight: 600, color: '#FAFAFA' }}>{formatIDR(game.debt)}</span>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </div>
 
-          {/* Accordion D: What If? Arithmetic Explorer */}
+          {/* Accordion C2: Side-by-Side Attempt Comparison (shown when 2+ runs exist) */}
+          {comparedRun && (
+            <div style={{ ...calmCardStyle, overflow: 'hidden' }}>
+              {renderAccordionHeader(
+                'compare',
+                <ArrowLeftRight size={14} color="#5EEAD4" />,
+                isEn ? 'Compare Attempts' : 'Bandingkan Percobaan',
+                `#${comparedRun.attemptNumber} vs #${game.attemptNumber}`
+              )}
+              {openSection === 'compare' && (
+                <div style={{ padding: '14px 16px 18px', borderTop: '1px solid #22252D', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {comparablePastRuns.length > 1 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 11, color: '#8B92A0' }}>
+                        {isEn ? 'Compare against:' : 'Bandingkan dengan:'}
+                      </span>
+                      {comparablePastRuns.map((r) => {
+                        const active = comparedRun.id === r.id
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => setCompareRunId(r.id)}
+                            style={{
+                              padding: '3px 8px',
+                              borderRadius: 2,
+                              border: `1px solid ${active ? 'rgba(94,234,212,0.5)' : '#2A2D36'}`,
+                              background: active ? 'rgba(15,118,110,0.28)' : '#181B21',
+                              color: active ? '#FFFFFF' : '#9CA3AF',
+                              fontSize: 11,
+                              fontWeight: 500,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Run #{r.attemptNumber}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr 1fr', gap: 8, fontSize: 11.5, paddingBottom: 8, borderBottom: '1px solid #22252D' }}>
+                    <span style={{ color: '#71717A', fontWeight: 600 }}>{isEn ? 'Metric' : 'Metrik'}</span>
+                    <span style={{ textAlign: 'right', color: '#9CA3AF', fontWeight: 600 }}>
+                      Run #{comparedRun.attemptNumber}
+                    </span>
+                    <span style={{ textAlign: 'right', color: '#5EEAD4', fontWeight: 600 }}>
+                      {isEn ? `Run #${game.attemptNumber} (Now)` : `Run #${game.attemptNumber} (Ini)`}
+                    </span>
+                  </div>
+
+                  {[
+                    {
+                      label: isEn ? 'Strategy' : 'Strategi',
+                      prev: comparedRun.unbudgetedMode
+                        ? isEn ? 'Unbudgeted' : 'Tanpa Pos'
+                        : isEn ? '3-Bucket' : '3 Pos',
+                      curr: game.unbudgetedMode
+                        ? isEn ? 'Unbudgeted' : 'Tanpa Pos'
+                        : isEn ? '3-Bucket' : '3 Pos',
+                    },
+                    {
+                      label: isEn ? 'Emergency Plan' : 'Alokasi Darurat',
+                      prev: comparedRun.unbudgetedMode ? 'Rp0' : formatIDR(comparedRun.allocation.emergency),
+                      curr: game.unbudgetedMode ? 'Rp0' : formatIDR(game.allocation.emergency),
+                    },
+                    {
+                      label: isEn ? 'Outcome' : 'Hasil',
+                      prev: isEn ? ENDING_META[comparedRun.ending].titleEn : ENDING_META[comparedRun.ending].titleId,
+                      curr: isEn ? meta.titleEn : meta.titleId,
+                    },
+                    {
+                      label: isEn ? 'Ending Cash' : 'Sisa Dana',
+                      prev: formatIDR(Math.max(0, comparedRun.finalBalance) + Math.max(0, comparedRun.finalSavings)),
+                      curr: formatIDR(ledgerSummary.finalTotal),
+                    },
+                    {
+                      label: t.debt,
+                      prev: formatIDR(comparedRun.finalDebt),
+                      curr: formatIDR(game.debt),
+                    },
+                    {
+                      label: 'SLIK OJK',
+                      prev: comparedRun.slikCode ?? 'Kol 1',
+                      curr: pillars.slik.code,
+                    },
+                    {
+                      label: t.stress,
+                      prev: `${comparedRun.finalStress}%`,
+                      curr: `${game.stress}%`,
+                    },
+                    {
+                      label: isEn ? 'Decision Quality' : 'Kualitas Keputusan',
+                      prev: `${comparedRun.decisionQualityScore ?? comparedRun.resilienceScore}/100`,
+                      curr: `${game.decisionQualityScore}/100`,
+                    },
+                    {
+                      label: t.score,
+                      prev: `${comparedRun.resilienceScore}/100`,
+                      curr: `${game.resilienceScore}/100`,
+                    },
+                  ].map((row) => (
+                    <div
+                      key={row.label}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1.1fr 1fr 1fr',
+                        gap: 8,
+                        fontSize: 11.5,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <span style={{ color: '#8B92A0' }}>{row.label}</span>
+                      <span className="tabular-nums" style={{ textAlign: 'right', color: '#9CA3AF' }}>
+                        {row.prev}
+                      </span>
+                      <span className="tabular-nums" style={{ textAlign: 'right', fontWeight: 600, color: '#FAFAFA' }}>
+                        {row.curr}
+                      </span>
+                    </div>
+                  ))}
+
+                  {(() => {
+                    const scoreDiff = game.resilienceScore - comparedRun.resilienceScore
+                    const debtDiff = game.debt - comparedRun.finalDebt
+                    return (
+                      <div
+                        style={{
+                          marginTop: 4,
+                          padding: '9px 11px',
+                          borderRadius: 2,
+                          background: '#181B21',
+                          border: '1px solid #262A33',
+                          fontSize: 11.5,
+                          lineHeight: 1.5,
+                          color: '#CBD5E1',
+                        }}
+                      >
+                        {scoreDiff > 0
+                          ? isEn
+                            ? `Resilience improved by +${scoreDiff} pts${debtDiff < 0 ? ` and debt dropped by ${formatIDR(Math.abs(debtDiff))}` : ''} compared to Run #${comparedRun.attemptNumber}.`
+                            : `Skor ketahanan naik +${scoreDiff} poin${debtDiff < 0 ? ` dan utang turun ${formatIDR(Math.abs(debtDiff))}` : ''} dibanding Run #${comparedRun.attemptNumber}.`
+                          : scoreDiff < 0
+                            ? isEn
+                              ? `Resilience was ${Math.abs(scoreDiff)} pts lower than Run #${comparedRun.attemptNumber} — compare your strategy and shock choices above.`
+                              : `Skor ketahanan turun ${Math.abs(scoreDiff)} poin dari Run #${comparedRun.attemptNumber} — lihat perbedaan strategi dan respons krisis di atas.`
+                            : isEn
+                              ? `Same overall resilience score as Run #${comparedRun.attemptNumber} — check stress and cash buffer differences above.`
+                              : `Skor ketahanan sama dengan Run #${comparedRun.attemptNumber} — bandingkan sisa kas dan stres di atas.`}
+                      </div>
+                    )
+                  })()}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Accordion D: What If? & 3-Way Shock Consequence Timeline */}
           <div style={{ ...calmCardStyle, overflow: 'hidden' }}>
             {renderAccordionHeader(
               'whatIf',
               <SlidersHorizontal size={14} color="#FCD34D" />,
-              isEn ? 'What If? Explorer' : 'Bagaimana Jika?',
-              `${whatIfOptions.length} ${isEn ? 'scenarios' : 'skenario'}`
+              isEn ? 'What If? & 3-Way Paths' : 'Bagaimana Jika? & 3 Jalur',
+              isEn ? 'Compare paths' : 'Bandingkan jalur'
             )}
             {openSection === 'whatIf' && (
-              <div style={{ padding: '12px 16px 16px', borderTop: '1px solid #22252D', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {whatIfOptions.map((opt) => {
-                  const active = selectedWhatIf === opt.id
+              <div style={{ padding: '14px 16px 18px', borderTop: '1px solid #22252D', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {/* Fast-Forward 3-Way Consequence Comparison (Same Shock: Budget-First vs Loan App vs Gambling) */}
+                {(() => {
+                  const shockRef = ledgerSummary.byCat.emergency >= 300000 ? ledgerSummary.byCat.emergency : 1250000
+                  const loanRepay = Math.round((shockRef * 1.38) / 10000) * 10000
+                  const gambleLoss = Math.round((shockRef * 0.45) / 10000) * 10000
+                  const actualPath: 'budget' | 'loan' | 'gamble' = game.tookJudol
+                    ? 'gamble'
+                    : game.tookPinjol
+                      ? 'loan'
+                      : 'budget'
+
+                  const threePaths = [
+                    {
+                      id: 'budget' as const,
+                      title: isEn ? 'Path 1 · Budget-First & Reserve' : 'Jalur 1 · Budget & Dana Darurat',
+                      accent: '#5EEAD4',
+                      border: 'rgba(94, 234, 212, 0.3)',
+                      timeline: isEn
+                        ? `Day 1: Absorb ${formatIDR(shockRef)} from reserve / cuts → Month 2: Rp0 debt, SLIK OJK Kol 1, full recovery room.`
+                        : `Hari 1: Tutup ${formatIDR(shockRef)} dari dana darurat / kompromi → Bulan 2: Utang Rp0, SLIK OJK Kol 1, ruang pulih aman.`,
+                    },
+                    {
+                      id: 'loan' as const,
+                      title: isEn ? 'Path 2 · Online Loan / PayLater' : 'Jalur 2 · Pinjol / PayLater',
+                      accent: '#FCA5A5',
+                      border: 'rgba(248, 113, 113, 0.3)',
+                      timeline: isEn
+                        ? `Day 1: Instant cash minus ~20% admin fee → Month 2: Total obligation balloons to ~${formatIDR(loanRepay)}, risk of Kol 2–5 & DC stress.`
+                        : `Hari 1: Cair cepat tapi terpotong admin ~20% → Bulan 2: Total tagihan membengkak jadi ~${formatIDR(loanRepay)}, risiko Kol 2–5 & tekanan DC.`,
+                    },
+                    {
+                      id: 'gamble' as const,
+                      title: isEn ? 'Path 3 · Online Gambling ("Quick Fix")' : 'Jalur 3 · Judi Online ("Jalan Pintas")',
+                      accent: '#D8B4FE',
+                      border: 'rgba(192, 132, 252, 0.3)',
+                      timeline: isEn
+                        ? `Day 1: Small early win hooks dopamine → Week 2: Turnover lock & drain erase ~${formatIDR(gambleLoss)} while the ${formatIDR(shockRef)} bill stays unpaid.`
+                        : `Hari 1: Menang kecil awal memicu dopamin → Minggu 2: Kunci WD & RTP rendah menguras ~${formatIDR(gambleLoss)}, sementara tagihan ${formatIDR(shockRef)} tetap belum lunas.`,
+                    },
+                  ]
+
                   return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setSelectedWhatIf(active ? null : opt.id)}
-                      style={{
-                        textAlign: 'left',
-                        padding: '11px 12px',
-                        borderRadius: 2,
-                        border: `1px solid ${active ? 'rgba(94,234,212,0.45)' : '#262A33'}`,
-                        background: active ? 'rgba(15,118,110,0.2)' : '#181B21',
-                        color: '#E4E4E7',
-                        fontSize: 12,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                      }}
-                    >
-                      <div style={{ fontWeight: 500, color: active ? '#FFFFFF' : '#D4D4D8', lineHeight: 1.4 }}>
-                        {isEn ? opt.labelEn : opt.labelId}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 600, color: '#F4F4F5' }}>
+                        {isEn
+                          ? `Same Shock (${formatIDR(shockRef)}), Three Outcomes`
+                          : `Krisis yang Sama (${formatIDR(shockRef)}), Tiga Arah Konsekuensi`}
                       </div>
-                      {active && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                          <div className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 600, color: opt.newCash >= 0 ? '#5EEAD4' : '#FCA5A5' }}>
-                            {isEn ? 'Est. Final Cash: ' : 'Est. Sisa Dana: '}
-                            {formatIDR(opt.newCash)}
-                            {opt.newDebt > 0 ? ` · ${t.debt} ${formatIDR(opt.newDebt)}` : ''}
+                      {threePaths.map((p) => {
+                        const isMine = actualPath === p.id
+                        return (
+                          <div
+                            key={p.id}
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: 2,
+                              background: isMine ? '#181C22' : '#14161B',
+                              border: `1px solid ${isMine ? p.border : '#24272F'}`,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 4,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                              <span style={{ fontSize: 11.5, fontWeight: 600, color: p.accent }}>{p.title}</span>
+                              {isMine && (
+                                <span
+                                  style={{
+                                    fontSize: 10,
+                                    fontWeight: 600,
+                                    color: p.accent,
+                                    padding: '1px 6px',
+                                    borderRadius: 2,
+                                    border: `1px solid ${p.border}`,
+                                  }}
+                                >
+                                  {isEn ? 'Your Path' : 'Jalurmu'}
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ fontSize: 11.5, lineHeight: 1.5, color: '#CBD5E1' }}>{p.timeline}</div>
                           </div>
-                          <div style={{ fontSize: 11.5, color: '#CBD5E1', lineHeight: 1.5 }}>
-                            {isEn ? opt.noteEn : opt.noteId}
-                          </div>
-                        </div>
-                      )}
-                    </button>
+                        )
+                      })}
+                    </div>
                   )
-                })}
-                <div style={{ fontSize: 11, color: '#71717A', paddingTop: 2 }}>
-                  {isEn
-                    ? 'Direct arithmetic estimate only—not a full re-simulation of alternate branches.'
-                    : 'Estimasi aritmetika langsung — bukan simulasi ulang seluruh percabangan cerita.'}
+                })()}
+
+                <div style={{ height: 1, background: '#22252D' }} />
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: '#E4E4E7' }}>
+                    {isEn ? 'Quick Arithmetic Counterfactuals' : 'Simulasi Aritmetika Cepat'}
+                  </div>
+                  {whatIfOptions.map((opt) => {
+                    const active = selectedWhatIf === opt.id
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSelectedWhatIf(active ? null : opt.id)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '11px 12px',
+                          borderRadius: 2,
+                          border: `1px solid ${active ? 'rgba(94,234,212,0.45)' : '#262A33'}`,
+                          background: active ? 'rgba(15,118,110,0.2)' : '#181B21',
+                          color: '#E4E4E7',
+                          fontSize: 12,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6,
+                        }}
+                      >
+                        <div style={{ fontWeight: 500, color: active ? '#FFFFFF' : '#D4D4D8', lineHeight: 1.4 }}>
+                          {isEn ? opt.labelEn : opt.labelId}
+                        </div>
+                        {active && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 600, color: opt.newCash >= 0 ? '#5EEAD4' : '#FCA5A5' }}>
+                              {isEn ? 'Est. Final Cash: ' : 'Est. Sisa Dana: '}
+                              {formatIDR(opt.newCash)}
+                              {opt.newDebt > 0 ? ` · ${t.debt} ${formatIDR(opt.newDebt)}` : ''}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: '#CBD5E1', lineHeight: 1.5 }}>
+                              {isEn ? opt.noteEn : opt.noteId}
+                            </div>
+                          </div>
+                        )}
+                      </button>
+                    )
+                  })}
+                  <div style={{ fontSize: 11, color: '#71717A', paddingTop: 2 }}>
+                    {isEn
+                      ? 'Direct arithmetic estimate only—not a full re-simulation of alternate branches.'
+                      : 'Estimasi aritmetika langsung — bukan simulasi ulang seluruh percabangan cerita.'}
+                  </div>
                 </div>
               </div>
             )}

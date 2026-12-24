@@ -1210,6 +1210,18 @@ export default function PlayScreen() {
   const [pendingFunding, setPendingFunding] = useState<ScenarioChoice | null>(null)
   const [insiderRoute, setInsiderRoute] = useState<PaymentRoute>()
 
+  // Free-plan-safe guarded AI light narrative framing (STRICT cap: max 2 everyday scenes per playthrough, session-cached, zero typewriter jank)
+  const aiCallsRunRef = useRef<{ attempt: number; count: number; requestedIds: Set<string> }>({
+    attempt: game.attemptNumber,
+    count: 0,
+    requestedIds: new Set<string>(),
+  })
+  const [aiFramedOpenings, setAiFramedOpenings] = useState<Record<string, string>>({})
+  const [lockedOpeningForScene, setLockedOpeningForScene] = useState<{ key: string; text: string | null }>({
+    key: '',
+    text: null,
+  })
+
   const handleChoiceClick = (choice: ScenarioChoice, route?: PaymentRoute) => {
     if (!route && paymentOptions(game, choice).confirm) {
       setPendingFunding(choice)
@@ -1246,7 +1258,82 @@ export default function PlayScreen() {
     setInterludeIdx(0)
     setBeatIdx(0)
     setBridgeReady(false)
+    setLockedOpeningForScene({ key: '', text: null })
   }, [ev?.id, ev?.isSameDayBranch, game.turnIndex])
+
+  // Background guarded AI framing on at most 2 light everyday turns per run while the player reads Day Card / Interlude
+  useEffect(() => {
+    if (aiCallsRunRef.current.attempt !== game.attemptNumber) {
+      aiCallsRunRef.current = { attempt: game.attemptNumber, count: 0, requestedIds: new Set<string>() }
+    }
+    if (!ev || ev.isSameDayBranch || ev.category !== 'everyday') return
+    // Only trigger on spaced everyday turns (turn 2 and turn 10+) to stay well within Gemini free-plan limits (max 2 calls/run)
+    const isTargetTurn =
+      (aiCallsRunRef.current.count === 0 && game.turnIndex >= 2) ||
+      (aiCallsRunRef.current.count === 1 && game.turnIndex >= 10)
+    if (!isTargetTurn || aiCallsRunRef.current.count >= 2) return
+
+    const baseOpening = ev.storyBeats && ev.storyBeats.length > 0 ? ev.storyBeats[0].text : ev.body
+    if (!baseOpening || baseOpening.length < 30) return
+
+    const cacheKey = `${ev.id}:${lang}:${game.persona.id}:${game.profile.living}`
+    if (aiCallsRunRef.current.requestedIds.has(cacheKey)) return
+
+    try {
+      const cached = window.sessionStorage.getItem(`ite_ai_ev_v1:${cacheKey}`)
+      if (cached) {
+        aiCallsRunRef.current.requestedIds.add(cacheKey)
+        aiCallsRunRef.current.count += 1
+        setAiFramedOpenings((prev) => ({ ...prev, [cacheKey]: cached }))
+        return
+      }
+    } catch {
+      // Ignore storage access errors in private browsing
+    }
+
+    aiCallsRunRef.current.requestedIds.add(cacheKey)
+    aiCallsRunRef.current.count += 1
+
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => controller.abort(), 2800)
+
+    fetch('/api/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        language: lang,
+        baseOpening,
+        personaName: game.persona.name,
+        living: game.profile.living,
+        major: game.profile.major,
+        month: game.month,
+        balance: game.balance,
+        debt: game.debt,
+        stress: game.stress,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.opening && typeof data.opening === 'string') {
+          try {
+            window.sessionStorage.setItem(`ite_ai_ev_v1:${cacheKey}`, data.opening)
+          } catch {
+            // Ignore quota/private mode errors
+          }
+          setAiFramedOpenings((prev) => ({ ...prev, [cacheKey]: data.opening }))
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        window.clearTimeout(timeoutId)
+      })
+
+    return () => {
+      window.clearTimeout(timeoutId)
+      controller.abort()
+    }
+  }, [ev?.id, ev?.category, ev?.isSameDayBranch, game.turnIndex, game.attemptNumber, lang, game.persona.id, game.persona.name, game.profile.living, game.profile.major, game.month, game.balance, game.debt, game.stress])
 
   // Strict 0.55s anti-skip lock on Day Transition Slide after animated entrance!
   useEffect(() => {
@@ -1318,12 +1405,22 @@ export default function PlayScreen() {
     return () => window.clearTimeout(timer)
   }, [lastHudDelta])
 
-  const beats =
+  const aiCacheKey = ev ? `${ev.id}:${lang}:${game.persona.id}:${game.profile.living}` : ''
+
+  const effectiveAiOpening =
+    lockedOpeningForScene.key === aiCacheKey ? lockedOpeningForScene.text : null
+
+  const baseBeats =
     ev?.storyBeats && ev.storyBeats.length > 0
       ? ev.storyBeats
       : ev
         ? [{ speaker: ev.sender ?? 'Cerita', text: ev.body }]
         : []
+
+  const beats =
+    effectiveAiOpening && baseBeats.length > 0
+      ? [{ ...baseBeats[0], text: effectiveAiOpening }, ...baseBeats.slice(1)]
+      : baseBeats
 
   const currentInterludeBeat = interlude?.beats[Math.min(interludeIdx, interlude.beats.length - 1)]
   const currentScenarioBeat = beats[Math.min(beatIdx, Math.max(0, beats.length - 1))]
@@ -1395,6 +1492,9 @@ export default function PlayScreen() {
 
   const handleDayCardContinue = () => {
     if (!dayCardReady) return
+    if (!interlude && aiCacheKey) {
+      setLockedOpeningForScene({ key: aiCacheKey, text: aiFramedOpenings[aiCacheKey] ?? null })
+    }
     setVnStep(interlude ? 'interlude' : 'read')
     setInterludeIdx(0)
     setBeatIdx(0)
@@ -1402,6 +1502,9 @@ export default function PlayScreen() {
 
   const handleSceneBridgeContinue = () => {
     if (!bridgeReady) return
+    if (aiCacheKey) {
+      setLockedOpeningForScene({ key: aiCacheKey, text: aiFramedOpenings[aiCacheKey] ?? null })
+    }
     setVnStep('read')
     setBeatIdx(0)
   }

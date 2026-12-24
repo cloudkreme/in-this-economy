@@ -446,6 +446,7 @@ export interface GameState {
   feed: FeedEntry[]
   ending: EndingType | null
   aiDebrief: string | null
+  aiDebriefMode?: 'gemini_guarded' | 'deterministic_fallback' | 'filtered_fallback'
 }
 
 export interface CompletedRunRecord {

@@ -7,6 +7,8 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowUpDown,
+  BookOpen,
+  Check,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -123,7 +125,10 @@ export default function EducatorDashboardPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [eduName, setEduName] = useState('')
+  const [eduPdpConsent, setEduPdpConsent] = useState(false)
   const [authMsg, setAuthMsg] = useState<string | null>(null)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [copiedGuide, setCopiedGuide] = useState(false)
 
   // Inline Accordion Row state
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null)
@@ -433,6 +438,14 @@ export default function EducatorDashboardPage() {
       if (res.error) setAuthMsg(res.error)
       else setShowAuth(false)
     } else {
+      if (!eduPdpConsent) {
+        setAuthMsg(
+          isEn
+            ? 'Please confirm the UU PDP No. 27/2022 educator data stewardship notice.'
+            : 'Mohon centang komitmen privasi data mahasiswa UU PDP No. 27/2022.'
+        )
+        return
+      }
       const res = await signUp({
         email,
         password,
@@ -817,6 +830,43 @@ export default function EducatorDashboardPage() {
                 {authMode === 'login' ? (isEn ? 'Sign In' : 'Masuk') : isEn ? 'Create Educator Account' : 'Daftar Pengajar'}
               </button>
               {authMsg && <span style={{ fontSize: 12, color: '#F87171' }}>{authMsg}</span>}
+              {authMode === 'register' && (
+                <label
+                  style={{
+                    flexBasis: '100%',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    padding: '9px 11px',
+                    borderRadius: 2,
+                    border: '1px solid #27272A',
+                    background: '#0E0E11',
+                    fontSize: 11.5,
+                    lineHeight: 1.5,
+                    color: '#A1A1AA',
+                    cursor: 'pointer',
+                    marginTop: 2,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={eduPdpConsent}
+                    onChange={(e) => setEduPdpConsent(e.target.checked)}
+                    style={{ marginTop: 2, flexShrink: 0 }}
+                  />
+                  <span>
+                    {isEn ? (
+                      <>
+                        <strong style={{ color: '#E4E4E7' }}>UU PDP No. 27/2022 Stewardship:</strong> I will use student simulation telemetry strictly for educational debriefing and keep Anonymize (UU PDP) enabled when presenting class data publicly.
+                      </>
+                    ) : (
+                      <>
+                        <strong style={{ color: '#E4E4E7' }}>Komitmen UU PDP No. 27/2022:</strong> Saya akan menggunakan data simulasi mahasiswa semata untuk evaluasi pembelajaran dan mengaktifkan Mode Anonim saat menampilkan data di kelas.
+                      </>
+                    )}
+                  </span>
+                </label>
+              )}
             </form>
           </div>
         )}
@@ -1725,6 +1775,230 @@ export default function EducatorDashboardPage() {
             </table>
           </div>
         </div>
+
+        {/* Plug-and-Play Teacher Guide & Auto-Tailored Classroom Discussion Kit */}
+        {(() => {
+          const topVulnEntry = [...VULN_KEYS]
+            .map((k) => ({ key: k, count: metrics.vulnCounts[k] }))
+            .sort((a, b) => b.count - a.count)[0]
+          const topVulnKey = topVulnEntry && topVulnEntry.count > 0 ? topVulnEntry.key : null
+          const topVulnName = topVulnKey
+            ? isEn
+              ? VULNERABILITY_LABELS[topVulnKey].en
+              : VULNERABILITY_LABELS[topVulnKey].id
+            : isEn
+              ? 'Balanced / No single dominant trigger'
+              : 'Seimbang / Belum ada pola dominan'
+
+          const discussionPrompts: string[] = isEn
+            ? [
+                metrics.pinjolRate > 0
+                  ? `${metrics.pinjolRate}% of sessions turned to PayLater / online loans during a shock. Ask students: "At the exact moment you clicked Borrow, what made the 0% or instant-cash pitch feel safer than asking family or delaying a purchase?"`
+                  : `0% of sessions took online loans in this cohort — ask students which shock came closest to pushing them toward PayLater, and what prevented them from clicking it.`,
+                metrics.judolRate > 0
+                  ? `${metrics.judolRate}% of sessions entered online gambling / parlay traps. Walk through how early "honeymoon wins" and 5× turnover locks manufacture the illusion of control.`
+                  : `Even though 0% fell into gambling spirals here, ask students why "sports parlay analysis" or "friend-phone trials" feel different from classic slot apps.`,
+                metrics.byBudgetMode.unbudgeted.n > 0 && metrics.byBudgetMode.budgeted.n > 0
+                  ? `Compare the class gap: 3-Bucket students averaged ${Math.round(metrics.byBudgetMode.budgeted.score / metrics.byBudgetMode.budgeted.n)}/100 vs Unbudgeted ${Math.round(metrics.byBudgetMode.unbudgeted.score / metrics.byBudgetMode.unbudgeted.n)}/100. Ask: "Why does separating an Emergency bucket change behavior under stress?"`
+                  : `Ask students who skipped 3-bucket budgeting how their M-Banking ledger felt by Week 6 compared to classmates who locked an emergency reserve on Day 1.`,
+                topVulnKey
+                  ? `Top behavioral vulnerability in this view is "${topVulnName}". Have students share one real-life campus habit where this trigger quietly drains Rp20k–Rp50k per week.`
+                  : `Ask students to open their Debrief "What If? & 3-Way Paths" tab and identify the single turning point they would play differently on Run #2.`,
+              ]
+            : [
+                metrics.pinjolRate > 0
+                  ? `${metrics.pinjolRate}% sesi memakai PayLater / pinjol saat krisis. Tanyakan ke kelas: "Tepat sebelum klik Pinjam, hal apa yang bikin tawaran cair cepat terasa lebih aman dibanding minta bantuan keluarga atau menunda?"`
+                  : `0% sesi mengambil pinjol pada kohort ini — tanyakan momen krisis mana yang paling mendekati batas aman mereka dan apa yang menahan mereka untuk tidak klik PayLater.`,
+                metrics.judolRate > 0
+                  ? `${metrics.judolRate}% sesi masuk jebakan judol / parlay. Bedah bersama kelas bagaimana fase "menang awal" (honeymoon RTP) dan kunci WD 5× menciptakan ilusi kendali.`
+                  : `Meski 0% terjebak spiral judol di filter ini, diskusikan mengapa "analisa parlay bola" atau "coba di HP teman" sering terasa tidak seperti judi bagi mahasiswa.`,
+                metrics.byBudgetMode.unbudgeted.n > 0 && metrics.byBudgetMode.budgeted.n > 0
+                  ? `Bandingkan data kelas: mahasiswa 3 Pos rata-rata skor ${Math.round(metrics.byBudgetMode.budgeted.score / metrics.byBudgetMode.budgeted.n)}/100 vs Tanpa Pos ${Math.round(metrics.byBudgetMode.unbudgeted.score / metrics.byBudgetMode.unbudgeted.n)}/100. Diskusikan: "Mengapa memisah pos Dana Darurat mengubah keputusan saat panik?"`
+                  : `Minta mahasiswa membandingkan pengalaman mutasi M-Banking antara yang memisah pos Dana Darurat sejak Hari 1 dan yang menggabung semua saldo di satu rekening.`,
+                topVulnKey
+                  ? `Kerentanan perilaku tertinggi di kelas ini adalah "${topVulnName}". Minta mahasiswa menyebut 1 kebiasaan nyata di kampus yang diam-diam menguras Rp20rb–Rp50rb per minggu.`
+                  : `Minta mahasiswa membuka bagian "Bagaimana Jika? & 3 Jalur" di layar Debrief dan menyebut 1 titik balik yang akan mereka ubah di percobaan Run #2.`,
+              ]
+
+          const copyGuideText = () => {
+            const header = isEn
+              ? `ITE Classroom Discussion Guide (${metrics.total} sessions · Safe-Choice ${metrics.safeRate}% · Top Trigger: ${topVulnName})`
+              : `Panduan Diskusi Kelas ITE (${metrics.total} sesi · Safe-Choice ${metrics.safeRate}% · Pola Dominan: ${topVulnName})`
+            const body = discussionPrompts.map((q, idx) => `${idx + 1}. ${q}`).join('\n')
+            navigator.clipboard?.writeText(`${header}\n\n${body}`)
+            setCopiedGuide(true)
+            setTimeout(() => setCopiedGuide(false), 1800)
+          }
+
+          return (
+            <div className="edu-print-card" style={{ ...darkCardStyle, overflow: 'hidden' }}>
+              <button
+                type="button"
+                onClick={() => setGuideOpen((v) => !v)}
+                style={{
+                  width: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  padding: '17px 20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  color: '#FAFAFA',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <BookOpen size={16} color="#2DD4BF" />
+                  <div>
+                    <div style={{ fontSize: 14.5, fontWeight: 600 }}>
+                      {isEn
+                        ? 'Plug-and-Play Teacher Guide & Classroom Discussion Kit'
+                        : 'Panduan Mengajar Siap Pakai & Bahan Diskusi Kelas'}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#A1A1AA', marginTop: 2 }}>
+                      {isEn
+                        ? `45-min facilitation flow + auto-tailored prompts for this cohort (Top trigger: ${topVulnName})`
+                        : `Alur kelas 45 menit + pertanyaan diskusi otomatis sesuai data kohort ini (Pola dominan: ${topVulnName})`}
+                    </div>
+                  </div>
+                </div>
+                <span className="edu-no-print" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#2DD4BF', fontWeight: 500 }}>
+                  {guideOpen ? (isEn ? 'Hide Guide' : 'Tutup Panduan') : isEn ? 'Open Guide' : 'Buka Panduan'}
+                  {guideOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                </span>
+              </button>
+
+              {guideOpen && (
+                <div style={{ padding: '0 20px 22px', borderTop: '1px solid #27272A', display: 'flex', flexDirection: 'column', gap: 18 }}>
+                  {/* 45-Minute Ready-to-Run Classroom Structure */}
+                  <div style={{ paddingTop: 16 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: '#E4E4E7', marginBottom: 10 }}>
+                      {isEn ? '1. Ready-to-Run 45-Minute Session Plan' : '1. Alur Sesi Kelas 45 Menit (Siap Pakai)'}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                      {[
+                        {
+                          step: isEn ? '0–5 min · Setup' : '0–5 mnt · Pembukaan',
+                          detail: isEn
+                            ? 'Share your Class Code. Instruct students to play honestly (no "perfect textbook" answers) so real habits surface.'
+                            : 'Bagikan Kode Kelas. Arahkan mahasiswa bermain jujur sesuai kebiasaan asli agar pola keputusan nyata terlihat.',
+                        },
+                        {
+                          step: isEn ? '5–25 min · Live Run #1' : '5–25 mnt · Simulasi Run #1',
+                          detail: isEn
+                            ? 'Students complete 2 simulated months on mobile/laptop, tracking M-Banking and facing shocks without spoilers.'
+                            : 'Mahasiswa menyelesaikan simulasi 2 bulan di HP/laptop sambil memantau M-Banking dan menghadapi krisis tanpa spoiler.',
+                        },
+                        {
+                          step: isEn ? '25–35 min · Debrief & Run #2' : '25–35 mnt · Refleksi & Run #2',
+                          detail: isEn
+                            ? 'Students inspect "What If? & 3-Way Paths" and retry Run #2 with a revised budget/emergency buffer to compare outcomes.'
+                            : 'Mahasiswa membuka "Bagaimana Jika? & 3 Jalur" lalu mencoba Run #2 dengan strategi anggaran baru untuk melihat bedanya.',
+                        },
+                        {
+                          step: isEn ? '35–45 min · Guided Discussion' : '35–45 mnt · Diskusi Terarah',
+                          detail: isEn
+                            ? 'Turn on Anonymize (UU PDP), project cohort trends, and use the tailored prompts below to debrief traps.'
+                            : 'Aktifkan Mode Anonim (UU PDP), tampilkan tren kelas di proyektor, dan gunakan pertanyaan terarah di bawah.',
+                        },
+                      ].map((block) => (
+                        <div
+                          key={block.step}
+                          style={{
+                            padding: '12px 14px',
+                            borderRadius: 2,
+                            background: '#111114',
+                            border: '1px solid #27272A',
+                          }}
+                        >
+                          <div style={{ fontSize: 12, fontWeight: 600, color: '#2DD4BF', marginBottom: 5 }}>{block.step}</div>
+                          <div style={{ fontSize: 12, lineHeight: 1.55, color: '#D4D4D8' }}>{block.detail}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Auto-Tailored Cohort Discussion Prompts */}
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 600, color: '#E4E4E7' }}>
+                        {isEn ? '2. Auto-Tailored Discussion Prompts (Based on Current Filter)' : '2. Pertanyaan Diskusi Otomatis (Sesuai Filter Kelas Saat Ini)'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={copyGuideText}
+                        className="edu-no-print"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 10px',
+                          borderRadius: 2,
+                          border: '1px solid #2E2E33',
+                          background: '#18181B',
+                          color: copiedGuide ? '#34D399' : '#E4E4E7',
+                          fontSize: 11.5,
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {copiedGuide ? <Check size={12} /> : <Copy size={12} />}
+                        {copiedGuide
+                          ? isEn ? 'Copied Prompts' : 'Tersalin'
+                          : isEn ? 'Copy Prompts' : 'Salin Pertanyaan'}
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {discussionPrompts.map((promptText, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            padding: '11px 14px',
+                            borderRadius: 2,
+                            background: '#111114',
+                            border: '1px solid #27272A',
+                            fontSize: 12.5,
+                            lineHeight: 1.6,
+                            color: '#E4E4E7',
+                            display: 'flex',
+                            gap: 10,
+                          }}
+                        >
+                          <span className="tabular-nums" style={{ color: '#2DD4BF', fontWeight: 600, flexShrink: 0 }}>
+                            0{idx + 1}.
+                          </span>
+                          <span>{promptText}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Indonesian Regulatory Quick Reference for Lecturers */}
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 2,
+                      background: '#0F1314',
+                      border: '1px solid #1E2E2C',
+                      fontSize: 12,
+                      lineHeight: 1.6,
+                      color: '#CBD5E1',
+                    }}
+                  >
+                    <strong style={{ color: '#5EEAD4' }}>
+                      {isEn ? 'Regulatory & Curriculum Anchors: ' : 'Rujukan Regulasi & Kurikulum: '}
+                    </strong>
+                    {isEn
+                      ? 'SLIK OJK Collectibility 1–5 (defaults can block future mortgages & banking jobs), SEOJK Emergency Contact rules (emergency contacts are NOT debt guarantors), PPATK online gambling deposit warnings (ages 17–25), and Law No. 27/2022 (UU PDP) student privacy protection.'
+                      : 'Kolektibilitas SLIK OJK Kol 1–5 (galbay legal dapat menghambat KPR & rekrutmen perbankan), aturan kontak darurat SEOJK (kontak darurat BUKAN penanggung utang), peringatan PPATK soal deposit judol usia 17–25, dan perlindungan data pribadi mahasiswa sesuai UU PDP No. 27/2022.'}
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        })()}
       </main>
     </div>
   )

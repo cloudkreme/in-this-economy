@@ -130,12 +130,17 @@ function finalizeToDebrief(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       language: next.language,
+      attemptNumber: next.attemptNumber,
+      unbudgetedMode: next.unbudgetedMode,
       ending: next.ending,
+      archetype: record.archetype,
+      dominantVulnerability: record.dominantVulnerability,
       balance: next.balance,
       savings: next.savings,
       debt: next.debt,
       stress: next.stress,
       resilienceScore: next.resilienceScore,
+      decisionQualityScore: next.decisionQualityScore,
       tookPinjol: next.tookPinjol,
       tookJudol: next.tookJudol,
       usedEmergencyFund: next.usedEmergencyFund,
@@ -145,7 +150,14 @@ function finalizeToDebrief(
     .then((data) => {
       if (data?.debrief && typeof data.debrief === 'string') {
         set((s) => ({
-          game: s.game.phase === 'debrief' ? { ...s.game, aiDebrief: data.debrief } : s.game,
+          game:
+            s.game.phase === 'debrief'
+              ? {
+                  ...s.game,
+                  aiDebrief: data.debrief,
+                  aiDebriefMode: data.mode === 'gemini_guarded' ? 'gemini_guarded' : 'deterministic_fallback',
+                }
+              : s.game,
         }))
       }
     })

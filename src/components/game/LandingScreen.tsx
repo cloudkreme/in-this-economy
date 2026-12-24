@@ -31,6 +31,7 @@ export default function LandingScreen() {
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState(game.playerName === 'Mahasiswa' ? '' : game.playerName)
   const [classCodeInput, setClassCodeInput] = useState('')
+  const [pdpConsent, setPdpConsent] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
   const [authNotice, setAuthNotice] = useState<string | null>(null)
@@ -50,6 +51,15 @@ export default function LandingScreen() {
       if (res.error) setAuthError(res.error)
       else setAuthModalOpen(false)
     } else {
+      if (!pdpConsent) {
+        setAuthError(
+          isEn
+            ? 'Please confirm the UU PDP No. 27/2022 privacy consent before creating an account.'
+            : 'Mohon centang persetujuan privasi UU PDP No. 27/2022 sebelum membuat akun.'
+        )
+        setAuthBusy(false)
+        return
+      }
       const res = await signUp({
         email,
         password,
@@ -546,6 +556,44 @@ export default function LandingScreen() {
                   fontSize: 13,
                 }}
               />
+
+              {authTab === 'register' && (
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    padding: '9px 10px',
+                    borderRadius: 2,
+                    border: '1px solid #242A29',
+                    background: '#0C1211',
+                    fontSize: 11,
+                    lineHeight: 1.5,
+                    color: '#A1A1AA',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={pdpConsent}
+                    onChange={(e) => setPdpConsent(e.target.checked)}
+                    style={{ marginTop: 2, flexShrink: 0 }}
+                  />
+                  <span>
+                    {isEn ? (
+                      <>
+                        <strong style={{ color: '#E4E4E7', fontWeight: 600 }}>UU PDP No. 27/2022 Consent:</strong>{' '}
+                        I agree that ITE stores only my simulation choices, scores, and class code (never real bank, KTP, or financial data) for learning analytics. Educators only view linked class data, with anonymization & deletion rights available.
+                      </>
+                    ) : (
+                      <>
+                        <strong style={{ color: '#E4E4E7', fontWeight: 600 }}>Persetujuan UU PDP No. 27/2022:</strong>{' '}
+                        Saya setuju ITE hanya menyimpan pilihan simulasi, skor, dan kode kelas (tidak pernah data bank/KTP asli) untuk analitik belajar. Pengajar hanya melihat kelas terkait, dengan opsi anonimisasi & hak hapus data.
+                      </>
+                    )}
+                  </span>
+                </label>
+              )}
 
               {authError && (
                 <div style={{ fontSize: 11.5, color: '#FCA5A5', lineHeight: 1.4 }}>{authError}</div>
