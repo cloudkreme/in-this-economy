@@ -149,9 +149,10 @@ export default function EducatorDashboardPage() {
   }
 
   const refreshCloud = async () => {
-    if (!isSupabaseConfigured || authProfile?.role !== 'educator') return
+    if (!isSupabaseConfigured) return
     setSyncing(true)
-    const res = await loadEducatorDashboardData()
+    const isEdu = authProfile?.role === 'educator'
+    const res = await loadEducatorDashboardData(isEdu)
     setCloudClasses(res.classes)
     setCloudRuns(res.runs)
     setActiveSessions(res.activeSessions)
@@ -160,7 +161,7 @@ export default function EducatorDashboardPage() {
   }
 
   useEffect(() => {
-    if (authProfile?.role === 'educator') {
+    if (isSupabaseConfigured) {
       void refreshCloud()
     }
   }, [authProfile?.id, authProfile?.role])
@@ -676,25 +677,45 @@ export default function EducatorDashboardPage() {
                   </button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowAuth((v) => !v)}
-                  className="m-btn"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '8px 13px',
-                    borderColor: '#14B8A6',
-                    background: 'rgba(15,118,110,0.28)',
-                    color: '#FFFFFF',
-                    fontSize: 12,
-                    fontWeight: 500,
-                  }}
-                >
-                  <LogIn size={12} />
-                  {isEn ? 'Educator Sign In' : 'Masuk Pengajar'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void refreshCloud()}
+                    className="m-btn"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '8px 12px',
+                      borderColor: '#2E2E33',
+                      background: '#18181B',
+                      color: '#5EEAD4',
+                      fontSize: 12,
+                    }}
+                  >
+                    <RefreshCw size={12} />
+                    {syncing ? '...' : isEn ? 'Sync Cloud' : 'Sinkron'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAuth((v) => !v)}
+                    className="m-btn"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '8px 13px',
+                      borderColor: '#14B8A6',
+                      background: 'rgba(15,118,110,0.28)',
+                      color: '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 500,
+                    }}
+                  >
+                    <LogIn size={12} />
+                    {isEn ? 'Educator Sign In' : 'Masuk Pengajar'}
+                  </button>
+                </>
               )
             )}
 

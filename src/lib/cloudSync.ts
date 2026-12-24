@@ -173,41 +173,47 @@ export async function saveCompletedRunCloud(
   record: CompletedRunRecord,
   profile: UserProfile | null
 ): Promise<void> {
-  if (!supabase || !profile) return
-  await supabase.from('completed_runs').upsert(
-    {
-      id: record.id,
-      user_id: profile.id,
-      class_code: profile.classCode,
-      player_name: record.playerName,
-      persona_id: record.personaId,
-      living: record.living ?? 'kost',
-      major: record.major ?? 'teknik',
-      attempt_number: record.attemptNumber,
-      unbudgeted_mode: Boolean(record.unbudgetedMode),
-      ending: record.ending,
-      archetype: record.archetype ?? null,
-      dominant_vulnerability: record.dominantVulnerability ?? 'none',
-      final_balance: record.finalBalance,
-      final_savings: record.finalSavings,
-      final_debt: record.finalDebt,
-      final_stress: record.finalStress,
-      resilience_score: record.resilienceScore,
-      decision_quality_score: record.decisionQualityScore ?? record.resilienceScore,
-      external_hardship: record.externalHardship ?? 0,
-      slik_code: record.slikCode ?? 'Kol 1',
-      academic_grade: record.academicGrade ?? 'A-',
-      social_status: record.socialStatus ?? 'Hangat',
-      took_pinjol: record.tookPinjol,
-      took_judol: record.tookJudol,
-      judol_stage: record.judolStage ?? 'none',
-      used_emergency_fund: record.usedEmergencyFund,
-      avg_decision_time_ms: record.avgDecisionTimeMs,
-      total_turns: record.totalTurns,
-      record_json: record,
+  if (!supabase) return
+  const payload = {
+    id: record.id,
+    user_id: profile?.id ?? null,
+    class_code: profile?.classCode ?? record.classCode ?? 'PUBLIC-PILOT',
+    player_name: record.playerName || 'Mahasiswa',
+    persona_id: record.personaId,
+    living: record.living ?? 'kost',
+    major: record.major ?? 'teknik',
+    attempt_number: record.attemptNumber,
+    unbudgeted_mode: Boolean(record.unbudgetedMode),
+    ending: record.ending,
+    archetype: record.archetype ?? null,
+    dominant_vulnerability: record.dominantVulnerability ?? 'none',
+    final_balance: record.finalBalance,
+    final_savings: record.finalSavings,
+    final_debt: record.finalDebt,
+    final_stress: record.finalStress,
+    resilience_score: record.resilienceScore,
+    decision_quality_score: record.decisionQualityScore ?? record.resilienceScore,
+    external_hardship: record.externalHardship ?? 0,
+    slik_code: record.slikCode ?? 'Kol 1',
+    academic_grade: record.academicGrade ?? 'A-',
+    social_status: record.socialStatus ?? 'Hangat',
+    took_pinjol: record.tookPinjol,
+    took_judol: record.tookJudol,
+    judol_stage: record.judolStage ?? 'none',
+    used_emergency_fund: record.usedEmergencyFund,
+    avg_decision_time_ms: record.avgDecisionTimeMs,
+    total_turns: record.totalTurns,
+    record_json: {
+      ...record,
+      classCode: profile?.classCode ?? record.classCode ?? 'PUBLIC-PILOT',
     },
-    { onConflict: 'id' }
-  )
+  }
+  if (profile) {
+    await supabase.from('completed_runs').upsert(payload, { onConflict: 'id' })
+  } else {
+    // Guest pilot run: pure INSERT so anon role never needs UPDATE privileges
+    await supabase.from('completed_runs').insert(payload)
+  }
 }
 
 export async function loadStudentRunsCloud(userId: string): Promise<CompletedRunRecord[]> {
@@ -221,7 +227,7 @@ export async function loadStudentRunsCloud(userId: string): Promise<CompletedRun
   return data.map((row) => row.record_json as CompletedRunRecord).filter(Boolean)
 }
 
-export async function loadEducatorDashboardData(): Promise<{
+export async function loadEducatorDashboardData(isEducatorSignedIn = false): Promise<{
   classes: EducatorClassRow[]
   runs: CompletedRunRecord[]
   activeSessions: ActiveSessionSummary[]
@@ -229,6 +235,30 @@ export async function loadEducatorDashboardData(): Promise<{
 }> {
   if (!isSupabaseConfigured || !supabase) {
     return { classes: [], runs: [], activeSessions: [], error: null }
+  }
+
+  if (!isEducatorSignedIn) {
+    // Public demo / pilot read mode: fetch completed runs without requiring educator login
+    const runsRes = await supabase
+      .from('completed_runs')
+      .select('record_json, class_code')
+      .order('created_at', { ascending: false })
+      .limit(500)
+
+    const runs: CompletedRunRecord[] = []
+    for (const row of runsRes.data ?? []) {
+      const rec = row.record_json as CompletedRunRecord | null
+      if (!rec) continue
+      const cc = (row.class_code as string | null) ?? rec.classCode
+      runs.push(cc ? { ...rec, classCode: cc } : rec)
+    }
+
+    return {
+      classes: [],
+      runs,
+      activeSessions: [],
+      error: runsRes.error?.message ?? null,
+    }
   }
 
   const [clsRes, runsRes, activeRes] = await Promise.all([

@@ -109,13 +109,14 @@ function finalizeToDebrief(
   profile: UserProfile | null,
   set: (partial: Partial<ITEStore> | ((s: ITEStore) => Partial<ITEStore>)) => void
 ) {
-  const record = buildCompletedRunRecord(next, profile?.classCode ?? undefined)
+  const record = buildCompletedRunRecord(next, profile?.classCode ?? 'PUBLIC-PILOT')
   const updatedRuns = saveLocalRun(record)
   saveLocalActiveSession(null)
   if (profile) {
     void clearActiveSessionCloud(profile.id).catch(() => {})
-    void saveCompletedRunCloud(record, profile).catch(() => {})
   }
+  // Always sync completed runs (signed-in students AND guest pilot players) to Supabase
+  void saveCompletedRunCloud(record, profile).catch(() => {})
   set({
     game: next,
     runs: updatedRuns,
