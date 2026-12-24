@@ -226,3 +226,82 @@ input[type='range'].ite-slider:active::-webkit-slider-thumb {
 .hud-flash {
   animation: hudFlash 0.65s ease-out;
 }
+
+/* Educator Dashboard Print / Save-as-PDF Report Stylesheet */
+.edu-print-only {
+  display: none !important;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .edu-no-print {
+    display: none !important;
+  }
+
+  .edu-print-only {
+    display: flex !important;
+  }
+
+  .edu-print-root {
+    background: #ffffff !important;
+    color: #111827 !important;
+    min-height: auto !important;
+  }
+
+  .edu-print-root main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    gap: 12px !important;
+  }
+
+  .edu-print-card {
+    background: #ffffff !important;
+    border: 1px solid #d4d4d8 !important;
+    color: #111827 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .edu-print-root h1,
+  .edu-print-root h2,
+  .edu-print-root strong {
+    color: #111827 !important;
+  }
+
+  .edu-print-root td,
+  .edu-print-root th,
+  .edu-print-root span,
+  .edu-print-root div {
+    color: #18181b;
+  }
+
+  .edu-print-root table {
+    font-size: 11px !important;
+  }
+
+  .edu-print-root thead tr {
+    background: #f4f4f5 !important;
+    border-bottom: 1px solid #d4d4d8 !important;
+  }
+
+  .edu-print-root tbody tr {
+    border-top: 1px solid #e4e4e7 !important;
+    background: #ffffff !important;
+  }
+
+  .edu-print-table-wrap {
+    overflow: visible !important;
+  }
+}
