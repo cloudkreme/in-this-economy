@@ -420,7 +420,7 @@ function PinjolCheckoutMiniGame({
                 : 'Bayar Hari Ini'}
           </span>
           <span className="tabular-nums" style={{ fontSize: 16, fontWeight: 700, color: '#6EE7B7' }}>
-            {tenor === '3m' ? `${formatIDR(monthlySlice)}/bln` : 'Rp0'}
+            {tenor === '3m' ? `${formatIDR(monthlySlice)}/${isEn ? 'mo' : 'bln'}` : 'Rp0'}
           </span>
         </div>
 

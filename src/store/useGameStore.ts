@@ -129,6 +129,7 @@ function finalizeToDebrief(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      language: next.language,
       ending: next.ending,
       balance: next.balance,
       savings: next.savings,
@@ -317,9 +318,16 @@ export const useGameStore = create<ITEStore>((set, get) => ({
 
   signOut: async () => {
     await signOutAccount()
+    saveLocalActiveSession(null)
+    const lang = get().game.language
     set({
       authProfile: null,
-      savedActiveSession: loadLocalActiveSession(),
+      savedActiveSession: null,
+      game: createInitialGameState(1, 'Mahasiswa', undefined, lang),
+      lastHudDelta: null,
+      epilogueBeat: null,
+      pendingNextGame: null,
+      betweenTurnSummary: null,
     })
   },
 

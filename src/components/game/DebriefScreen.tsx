@@ -26,7 +26,7 @@ const ENDING_META: Record<
   EndingType,
   { titleId: string; titleEn: string; accent: string; sceneKey: SceneKey }
 > = {
-  thriving: { titleId: 'Finansial Tangguh', titleEn: 'Financially Resilient', accent: '#6EE7B7', sceneKey: 'victory' },
+  thriving: { titleId: 'Finansial Tangguh', titleEn: 'Financially Resilient', accent: '#5EEAD4', sceneKey: 'victory' },
   survived: { titleId: 'Berhasil Bertahan', titleEn: 'Survived the Run', accent: '#7DD3FC', sceneKey: 'victory' },
   burnout: { titleId: 'Dompet Aman, Tapi Burnout', titleEn: 'Safe Wallet, Burned Out', accent: '#FCD34D', sceneKey: 'lifestyle-drain' },
   debt_spiral: { titleId: 'Terjebak Spiral Pinjol', titleEn: 'Online Debt Spiral', accent: '#FCA5A5', sceneKey: 'pinjol' },
@@ -35,7 +35,7 @@ const ENDING_META: Record<
 }
 
 const TONE_COLOR = {
-  good: '#6EE7B7',
+  good: '#5EEAD4',
   warn: '#FCD34D',
   bad: '#FCA5A5',
 } as const
@@ -54,6 +54,14 @@ const LEDGER_CATEGORY_META: Record<
   loss_scam: { id: 'Kerugian & insiden', en: 'Losses & incidents', color: '#EF4444' },
 }
 
+type AccordionKey = 'cashflow' | 'turningPoints' | 'profile' | 'whatIf' | 'xray'
+
+const calmCardStyle: React.CSSProperties = {
+  background: '#131519',
+  border: '1px solid #24272F',
+  borderRadius: 3,
+}
+
 export default function DebriefScreen() {
   const { game, runs, replayNewAttempt } = useGameStore()
   const lang = game.language
@@ -67,9 +75,14 @@ export default function DebriefScreen() {
   const archetype = getFinancialArchetype(game)
   const comparison = reflection(game)
 
+  const [openSection, setOpenSection] = useState<AccordionKey | null>(null)
   const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null)
   const [selectedWhatIf, setSelectedWhatIf] = useState<string | null>(null)
   const [showAllDecisions, setShowAllDecisions] = useState(false)
+
+  const toggleSection = (key: AccordionKey) => {
+    setOpenSection((prev) => (prev === key ? null : key))
+  }
 
   const crossBudget = game.feed.reduce(
     (total, item) => {
@@ -87,11 +100,11 @@ export default function DebriefScreen() {
 
   const chronologicalFeed = useMemo(() => [...game.feed].reverse(), [game.feed])
 
-  // Solid lower background seamlessly matched to the ending illustration's floor palette
+  // Calm deep slate-charcoal surface matching the Educator Dashboard aesthetic
   const tintRgb = getSceneTintRgb(meta.sceneKey)
-  const solidBg = `rgb(${tintRgb})`
+  const canvasBg = '#0C0D10'
 
-  // 100%-Reconciled Ledger Breakdown: initialBalanceTotal + sum(in) - sum(out) === balance + savings!
+  // 100%-Reconciled Ledger Breakdown
   const ledgerSummary = useMemo(() => {
     const byCat: Record<Exclude<LedgerCategory, 'income' | 'transfer'>, number> = {
       housing_academic: 0,
@@ -132,7 +145,7 @@ export default function DebriefScreen() {
     return { byCat, totalIn, totalOut, extraIncome, finalTotal, totalAvailable, rows }
   }, [game.ledger, game.initialBalanceTotal, game.balance, game.savings])
 
-  // Top 3–5 Most Impactful Decisions (Turning Points)
+  // Top 4 Most Impactful Decisions
   const topTurningPoints = useMemo(() => {
     const scored = chronologicalFeed.map((entry) => {
       let score = 0
@@ -148,6 +161,14 @@ export default function DebriefScreen() {
     const pickedIds = new Set(scored.slice(0, 4).map((s) => s.entry.id))
     return chronologicalFeed.filter((e) => pickedIds.has(e.id))
   }, [chronologicalFeed])
+
+  const boughtBigConcert = useMemo(
+    () =>
+      game.ledger.some(
+        (e) => e.eventId === 'ev-concert-ticket' && e.direction === 'out' && e.amount >= 1000000
+      ),
+    [game.ledger]
+  )
 
   // Interactive Counterfactual ("What If?") Arithmetic Scenarios
   const whatIfOptions = useMemo(() => {
@@ -197,26 +218,37 @@ export default function DebriefScreen() {
         noteEn: `Without ${formatIDR(game.debt)} in debt, Month 3 starts cleaner—yet crises still require cash reserves or tough trade-offs.`,
       })
     }
-    opts.push({
-      id: 'big-concert',
-      labelId: 'Jika membeli tiket konser besar (Rp1.450.000)',
-      labelEn: 'If you bought a Rp1,450,000 concert ticket',
-      newCash: baseCash - 1450000,
-      newDebt: baseDebt,
-      noteId:
-        baseCash - 1450000 >= 0
-          ? 'Secara hitungan kasar saldo akhir masih positif, meski bantalan untuk bulan depan menipis drastis.'
-          : 'Secara hitungan kasar saldo akhir menjadi minus — butuh tabungan khusus jauh hari sebelumnya.',
-      noteEn:
-        baseCash - 1450000 >= 0
-          ? 'Roughly still positive at run-end, though next month’s cushion thins heavily.'
-          : 'Roughly drops below zero—showing why big dream purchases need planned saving ahead of time.',
-    })
+    if (boughtBigConcert) {
+      opts.push({
+        id: 'skip-concert',
+        labelId: 'Jika melewati tiket konser besar (Rp1.450.000)',
+        labelEn: 'If you had skipped the Rp1,450,000 concert ticket',
+        newCash: baseCash + 1450000,
+        newDebt: baseDebt,
+        noteId: 'Sisa danamu akan jauh lebih tebal (+Rp1.450.000), meski kamu kehilangan momen konser bersama teman.',
+        noteEn: 'Your buffer would be +Rp1,450,000 thicker, though you would miss out on the shared concert night.',
+      })
+    } else {
+      opts.push({
+        id: 'big-concert',
+        labelId: 'Jika membeli tiket konser besar (Rp1.450.000)',
+        labelEn: 'If you bought a Rp1,450,000 concert ticket',
+        newCash: baseCash - 1450000,
+        newDebt: baseDebt,
+        noteId:
+          baseCash - 1450000 >= 0
+            ? 'Secara hitungan kasar saldo akhir masih positif, meski bantalan untuk bulan depan menipis drastis.'
+            : 'Secara hitungan kasar saldo akhir menjadi minus — butuh tabungan khusus jauh hari sebelumnya.',
+        noteEn:
+          baseCash - 1450000 >= 0
+            ? 'Roughly still positive at run-end, though next month’s cushion thins heavily.'
+            : 'Roughly drops below zero—showing why big dream purchases need planned saving ahead of time.',
+      })
+    }
 
     return opts.slice(0, 3)
-  }, [game.balance, game.savings, game.debt, ledgerSummary])
+  }, [game.balance, game.savings, game.debt, ledgerSummary, boughtBigConcert])
 
-  // Separate Track-3 Equity Metrics: External Hardship & Recovery Ability
   const externalHardshipLabel =
     game.externalHardship >= 2 || game.persona.tierId === 'ketat'
       ? { id: 'Tinggi', en: 'High', tone: 'warn' as const }
@@ -225,13 +257,12 @@ export default function DebriefScreen() {
         : { id: 'Normal', en: 'Standard', tone: 'good' as const }
 
   const recoveryLabel =
-    game.debt === 0 && (game.balance + game.savings) >= 250000
+    game.debt === 0 && game.balance + game.savings >= 250000
       ? { id: 'Kuat', en: 'Strong', tone: 'good' as const }
       : game.debt === 0
         ? { id: 'Stabil', en: 'Steady', tone: 'warn' as const }
         : { id: 'Tertekan', en: 'Strained', tone: 'bad' as const }
 
-  // Multi-Dimensional Behavioral Profile (meaningful even for disciplined players!)
   const behavioralDimensions = useMemo(() => {
     const hobbyPct = Math.round((ledgerSummary.byCat.hobby_fun / ledgerSummary.totalAvailable) * 100)
     const socialOut = ledgerSummary.byCat.social_family
@@ -242,10 +273,10 @@ export default function DebriefScreen() {
           game.vulnerabilities.impulse_micro >= 20
             ? isEn
               ? 'Often tempted by small promos'
-              : 'Sering tergoda promo & transaksi kecil'
+              : 'Sering tergoda promo kecil'
             : isEn
-              ? 'Controlled on small daily offers'
-              : 'Terkendali menghadapi tawaran impulsif',
+              ? 'Controlled on daily offers'
+              : 'Terkendali pada tawaran impulsif',
       },
       {
         label: isEn ? 'Hobby Selectivity' : 'Selektivitas Hobi',
@@ -256,7 +287,7 @@ export default function DebriefScreen() {
               : `Prioritas tinggi (${hobbyPct}% dana)`
             : hobbyPct >= 8
               ? isEn
-                ? `Selective & intentional (${hobbyPct}% of funds)`
+                ? `Selective & measured (${hobbyPct}% of funds)`
                 : `Selektif & terukur (${hobbyPct}% dana)`
               : isEn
                 ? `Very restrained (${hobbyPct}% of funds)`
@@ -267,34 +298,34 @@ export default function DebriefScreen() {
         value:
           socialOut > 0
             ? isEn
-              ? `Allocated ${formatIDR(socialOut)} for friends/family`
-              : `Mengalokasikan ${formatIDR(socialOut)} untuk teman/keluarga`
+              ? `${formatIDR(socialOut)} for friends/family`
+              : `${formatIDR(socialOut)} untuk teman/keluarga`
             : isEn
-              ? 'Mostly kept social costs at Rp0'
-              : 'Mayoritas pengeluaran relasi di Rp0',
+              ? 'Kept social spend mostly Rp0'
+              : 'Pengeluaran relasi mayoritas Rp0',
       },
       {
-        label: isEn ? 'Risk & Credit Response' : 'Respons Risiko & Kredit',
+        label: isEn ? 'Risk & Credit' : 'Risiko & Kredit',
         value: game.judolExposure.usedOwnMoney
           ? isEn
             ? 'Tried online gambling with own cash'
-            : 'Sempat mencoba judi online pakai dana sendiri'
+            : 'Sempat coba judol pakai uang sendiri'
           : game.judolExposure.triedOtherPhone
             ? isEn
-              ? 'Tried via a friend’s phone, stayed off own cash'
-              : 'Sempat coba di HP teman, tidak lanjut uang sendiri'
+              ? 'Tried on a friend’s phone only'
+              : 'Sempat coba di HP teman saja'
             : game.hadCreditFacility
               ? isEn
-                ? 'Used credit/PayLater during the run'
-                : 'Menggunakan fasilitas kredit/PayLater'
+                ? 'Used credit/PayLater during run'
+                : 'Menggunakan kredit / PayLater'
               : isEn
-                ? 'Stayed completely off credit & gambling'
-                : 'Sepenuhnya menjauhi kredit & judi online',
+                ? 'Stayed clear of credit & gambling'
+                : 'Sepenuhnya menjauhi kredit & judol',
       },
     ]
   }, [game, ledgerSummary, isEn])
 
-  // Minimalist Financial Trajectory SVG Geometry
+  // Financial Trajectory SVG Geometry
   const chartData = useMemo(() => {
     const pts =
       game.trajectory.length >= 2
@@ -320,25 +351,19 @@ export default function DebriefScreen() {
             },
           ]
 
-    const W = 326
-    const H = 108
+    const W = 310
+    const H = 104
     const padX = 10
     const padY = 12
-    const maxVal = Math.max(
-      500000,
-      ...pts.map((p) => Math.max(p.balance + p.savings, p.debt))
-    )
-    const xAt = (i: number) =>
-      pts.length === 1 ? padX : padX + (i / (pts.length - 1)) * (W - padX * 2)
+    const maxVal = Math.max(500000, ...pts.map((p) => Math.max(p.balance + p.savings, p.debt)))
+    const xAt = (i: number) => (pts.length === 1 ? padX : padX + (i / (pts.length - 1)) * (W - padX * 2))
     const yAt = (v: number) => H - padY - (Math.max(0, v) / maxVal) * (H - padY * 2)
 
     const totalPath = pts
       .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(p.balance + p.savings).toFixed(1)}`)
       .join(' ')
     const debtPath = pts.some((p) => p.debt > 0)
-      ? pts
-          .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(p.debt).toFixed(1)}`)
-          .join(' ')
+      ? pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(p.debt).toFixed(1)}`).join(' ')
       : null
 
     let lowestIdx = 0
@@ -352,9 +377,7 @@ export default function DebriefScreen() {
   }, [game.trajectory, game.initialBalanceTotal, game.balance, game.savings, game.debt, game.month, game.day, game.turnIndex, isEn])
 
   const activeChartPoint =
-    selectedPointIdx !== null
-      ? chartData.pts[selectedPointIdx]
-      : chartData.pts[chartData.lowestIdx]
+    selectedPointIdx !== null ? chartData.pts[selectedPointIdx] : chartData.pts[chartData.lowestIdx]
 
   const renderDecisionCard = (item: FeedEntry, showOutcome = false) => {
     const isFatal = item.impactLevel === 'fatal'
@@ -365,64 +388,88 @@ export default function DebriefScreen() {
       <div
         key={item.id}
         style={{
-          padding: '8px 10px',
+          padding: '11px 12px',
           borderRadius: 2,
           background: isFatal
-            ? 'rgba(239, 68, 68, 0.14)'
+            ? 'rgba(239, 68, 68, 0.1)'
             : isWarn
-              ? 'rgba(245, 158, 11, 0.09)'
-              : 'rgba(255, 255, 255, 0.035)',
+              ? 'rgba(245, 158, 11, 0.07)'
+              : '#181B21',
           border: isFatal
-            ? '1px solid rgba(248, 113, 113, 0.5)'
+            ? '1px solid rgba(248, 113, 113, 0.35)'
             : isWarn
-              ? '1px solid rgba(251, 191, 36, 0.28)'
-              : '1px solid rgba(255, 255, 255, 0.08)',
+              ? '1px solid rgba(251, 191, 36, 0.22)'
+              : '1px solid #262A33',
           display: 'flex',
           flexDirection: 'column',
-          gap: 3,
+          gap: 5,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-          <span style={{ fontSize: 10, fontWeight: 500, color: '#A1A1AA' }}>
+          <span style={{ fontSize: 10.5, fontWeight: 500, color: '#9CA3AF' }}>
             {formatSimDate(item.month, item.day, lang, true)}
           </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            {(balD !== 0 || debtD !== 0) && (
-              <span
-                className="tabular-nums"
-                style={{
-                  fontSize: 10.5,
-                  fontWeight: 600,
-                  color: debtD > 0 || balD < 0 ? '#FCA5A5' : '#6EE7B7',
-                }}
-              >
-                {debtD > 0 ? `${t.debt} +${formatIDR(debtD)}` : `${balD > 0 ? '+' : ''}${formatIDR(balD)}`}
-              </span>
-            )}
-            {isFatal && (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 3,
-                  fontSize: 9.5,
-                  fontWeight: 600,
-                  color: '#FCA5A5',
-                }}
-              >
-                <AlertTriangle size={9.5} />
-                {isEn ? 'High Impact' : 'Dampak Besar'}
-              </span>
-            )}
-          </span>
+          {(balD !== 0 || debtD !== 0) && (
+            <span
+              className="tabular-nums"
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: debtD > 0 || balD < 0 ? '#FCA5A5' : '#5EEAD4',
+              }}
+            >
+              {debtD > 0 ? `${t.debt} +${formatIDR(debtD)}` : `${balD > 0 ? '+' : ''}${formatIDR(balD)}`}
+            </span>
+          )}
         </div>
-        <div style={{ fontSize: 11.5, fontWeight: 600, color: isFatal ? '#FEE2E2' : '#F4F4F5', lineHeight: 1.38 }}>
+        <div style={{ fontSize: 12, fontWeight: 600, color: isFatal ? '#FEE2E2' : '#F4F4F5', lineHeight: 1.45 }}>
           {item.choiceLabel}
         </div>
         {showOutcome && item.outcomeText && (
-          <div style={{ fontSize: 11, lineHeight: 1.45, color: '#A1A1AA' }}>{item.outcomeText}</div>
+          <div style={{ fontSize: 11.5, lineHeight: 1.55, color: '#9CA3AF' }}>{item.outcomeText}</div>
         )}
       </div>
+    )
+  }
+
+  const remainingPct = Math.round((ledgerSummary.finalTotal / ledgerSummary.totalAvailable) * 100)
+
+  const renderAccordionHeader = (
+    key: AccordionKey,
+    icon: React.ReactNode,
+    title: string,
+    preview: string
+  ) => {
+    const isOpen = openSection === key
+    return (
+      <button
+        type="button"
+        onClick={() => toggleSection(key)}
+        style={{
+          width: '100%',
+          background: 'transparent',
+          border: 'none',
+          padding: '15px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          cursor: 'pointer',
+          textAlign: 'left',
+          color: '#F4F4F5',
+        }}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+          {icon}
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#F4F4F5' }}>{title}</span>
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <span className="tabular-nums" style={{ fontSize: 11.5, color: '#8B92A0' }}>
+            {preview}
+          </span>
+          {isOpen ? <ChevronUp size={15} color="#5EEAD4" /> : <ChevronDown size={15} color="#71717A" />}
+        </span>
+      </button>
     )
   }
 
@@ -433,17 +480,17 @@ export default function DebriefScreen() {
         position: 'relative',
         width: '100%',
         height: '100%',
-        background: solidBg,
+        background: canvasBg,
         display: 'flex',
         flexDirection: 'column',
       }}
     >
-      {/* Top Clean 3D Ending Illustration — ONLY Run # & Score at top; character is 100% unobstructed */}
+      {/* Top 3D Ending Illustration — Gently fades into calm deep slate canvas */}
       <div
         style={{
           position: 'relative',
           width: '100%',
-          height: 255,
+          height: 232,
           flexShrink: 0,
           overflow: 'hidden',
         }}
@@ -457,8 +504,8 @@ export default function DebriefScreen() {
             left: 0,
             right: 0,
             zIndex: 2,
-            padding: '14px 18px 22px',
-            background: `linear-gradient(180deg, rgba(${tintRgb},0.85) 0%, rgba(${tintRgb},0.35) 65%, rgba(${tintRgb},0) 100%)`,
+            padding: '14px 18px 24px',
+            background: `linear-gradient(180deg, rgba(${tintRgb},0.82) 0%, rgba(${tintRgb},0.25) 65%, rgba(${tintRgb},0) 100%)`,
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -467,7 +514,7 @@ export default function DebriefScreen() {
           <span style={{ fontSize: 12, fontWeight: 500, color: '#E4E4E7' }}>
             Run #{game.attemptNumber} · {isEn ? game.persona.badgeEn : game.persona.badge}
           </span>
-          <span className="tabular-nums" style={{ fontSize: 13, fontWeight: 600, color: meta.accent }}>
+          <span className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 600, color: meta.accent }}>
             {t.score} {game.resilienceScore}/100
           </span>
         </div>
@@ -478,555 +525,569 @@ export default function DebriefScreen() {
             bottom: 0,
             left: 0,
             right: 0,
-            height: 36,
+            height: 68,
             zIndex: 2,
             pointerEvents: 'none',
-            background: `linear-gradient(180deg, rgba(${tintRgb},0) 0%, ${solidBg} 100%)`,
+            background: `linear-gradient(180deg, rgba(12,13,16,0) 0%, ${canvasBg} 100%)`,
           }}
         />
       </div>
 
-      {/* Solid Matched Lower Surface — All Debrief Content Below Illustration */}
+      {/* Spacious, Soothing Debrief Surface */}
       <div
         style={{
           position: 'relative',
           zIndex: 2,
-          background: solidBg,
-          padding: '8px 18px 28px',
+          background: canvasBg,
+          padding: '6px 20px 36px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 14,
+          gap: 18,
           flex: 1,
         }}
       >
-        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: meta.accent, letterSpacing: '-0.02em' }}>
-          {isEn ? meta.titleEn : meta.titleId}
-        </h2>
-
-        {/* Honest Non-Preachy Financial Archetype */}
-        <div
-          style={{
-            padding: '10px 11px',
-            borderRadius: 2,
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: archetype.accent }}>
-            <UserCheck size={13} />
-            {isEn ? archetype.titleEn : archetype.titleId}
-          </div>
-          <div style={{ fontSize: 12, lineHeight: 1.5, color: '#D4D4D8' }}>
-            {isEn ? archetype.descEn : archetype.descId}
-          </div>
-        </div>
-
-        {/* Track-3 Equity Split: Outcome vs Decision Quality vs External Circumstances vs Recovery */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
-          <div style={{ padding: '8px 10px', borderRadius: 2, background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.09)' }}>
-            <div style={{ fontSize: 10, color: '#A1A1AA' }}>{isEn ? 'Financial Outcome' : 'Hasil Finansial'}</div>
-            <div className="tabular-nums" style={{ fontSize: 13, fontWeight: 600, color: '#FFFFFF', marginTop: 2 }}>
-              {formatIDR(ledgerSummary.finalTotal)}
-            </div>
-            <div className="tabular-nums" style={{ fontSize: 10.5, color: game.debt > 0 ? '#FCA5A5' : '#A1A1AA', marginTop: 1 }}>
-              {game.debt > 0 ? `${t.debt} ${formatIDR(game.debt)}` : isEn ? 'Debt-free' : 'Tanpa utang'}
-            </div>
-          </div>
-
-          <div style={{ padding: '8px 10px', borderRadius: 2, background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.09)' }}>
-            <div style={{ fontSize: 10, color: '#A1A1AA' }}>{isEn ? 'Decision Quality' : 'Kualitas Keputusan'}</div>
-            <div className="tabular-nums" style={{ fontSize: 13, fontWeight: 600, color: game.decisionQualityScore >= 70 ? '#6EE7B7' : '#FCD34D', marginTop: 2 }}>
-              {game.decisionQualityScore}/100
-            </div>
-            <div style={{ fontSize: 10.5, color: '#A1A1AA', marginTop: 1 }}>
-              {isEn ? 'Independent of luck/tier' : 'Terpisah dari faktor nasib'}
-            </div>
-          </div>
-
-          <div style={{ padding: '8px 10px', borderRadius: 2, background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.09)' }}>
-            <div style={{ fontSize: 10, color: '#A1A1AA' }}>{isEn ? 'External Circumstances' : 'Tekanan Eksternal'}</div>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: TONE_COLOR[externalHardshipLabel.tone], marginTop: 2 }}>
-              {isEn ? externalHardshipLabel.en : externalHardshipLabel.id}
-            </div>
-            <div style={{ fontSize: 10.5, color: '#A1A1AA', marginTop: 1 }}>
-              {isEn ? game.persona.badgeEn : game.persona.badge}
-              {game.externalHardship > 0 ? ` · ${game.externalHardship} ${isEn ? 'incident' : 'insiden'}` : ''}
-            </div>
-          </div>
-
-          <div style={{ padding: '8px 10px', borderRadius: 2, background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.09)' }}>
-            <div style={{ fontSize: 10, color: '#A1A1AA' }}>{isEn ? 'Recovery Ability' : 'Daya Pulih'}</div>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: TONE_COLOR[recoveryLabel.tone], marginTop: 2 }}>
-              {isEn ? recoveryLabel.en : recoveryLabel.id}
-            </div>
-            <div style={{ fontSize: 10.5, color: '#A1A1AA', marginTop: 1 }}>
-              {t.stress} {game.stress}%
-            </div>
-          </div>
-        </div>
-
-        {/* 3 Pilar Kehidupan (SLIK OJK · Akademik · Relasi) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 7 }}>
-          <div style={{ padding: '8px 9px', borderRadius: 2, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>
-            <div style={{ fontSize: 10, color: '#A1A1AA', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <ShieldCheck size={10} color={TONE_COLOR[pillars.slik.tone]} />
-              SLIK OJK
-            </div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: TONE_COLOR[pillars.slik.tone], marginTop: 3 }}>
-              {pillars.slik.code}
-            </div>
-            <div style={{ fontSize: 10.5, color: '#D4D4D8', marginTop: 1 }}>
-              {isEn ? pillars.slik.statusEn : pillars.slik.statusId}
-            </div>
-          </div>
-
-          <div style={{ padding: '8px 9px', borderRadius: 2, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>
-            <div style={{ fontSize: 10, color: '#A1A1AA', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <GraduationCap size={10} color={TONE_COLOR[pillars.academic.tone]} />
-              {isEn ? 'Academic' : 'Akademik'}
-            </div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: TONE_COLOR[pillars.academic.tone], marginTop: 3 }}>
-              {pillars.academic.grade}
-            </div>
-            <div style={{ fontSize: 10.5, color: '#D4D4D8', marginTop: 1 }}>
-              {isEn ? pillars.academic.statusEn : pillars.academic.statusId}
-            </div>
-          </div>
-
-          <div style={{ padding: '8px 9px', borderRadius: 2, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>
-            <div style={{ fontSize: 10, color: '#A1A1AA', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Heart size={10} color={TONE_COLOR[pillars.social.tone]} />
-              {isEn ? 'Social' : 'Relasi'}
-            </div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: TONE_COLOR[pillars.social.tone], marginTop: 3 }}>
-              {isEn ? pillars.social.statusEn : pillars.social.statusId}
-            </div>
-            <div style={{ fontSize: 10.5, color: '#D4D4D8', marginTop: 1 }}>
-              {t.stress} {game.stress}%
-            </div>
-          </div>
-        </div>
-
-        {/* Accurate Simulated Credit Record Note */}
-        <div
-          style={{
-            padding: '8px 10px',
-            borderRadius: 2,
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.08)',
-            fontSize: 11.5,
-            lineHeight: 1.48,
-            color: '#D4D4D8',
-          }}
-        >
-          {isEn ? pillars.slik.impactEn : pillars.slik.impactId}
-        </div>
-
-        {/* 1 Clean Minimalist Financial Trajectory Line Chart */}
-        <div style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#FFFFFF' }}>
-              <TrendingUp size={12} color="#5EEAD4" />
-              {isEn ? 'Financial Journey (2 Months)' : 'Perjalanan Finansial (2 Bulan)'}
-            </div>
-            <span style={{ fontSize: 10, color: '#A1A1AA' }}>
-              {isEn ? 'Tap dots to inspect' : 'Klik titik untuk detail'}
-            </span>
-          </div>
-
-          <div
-            style={{
-              padding: '8px 8px 6px',
-              borderRadius: 2,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.08)',
-            }}
-          >
-            <svg viewBox={`0 0 ${chartData.W} ${chartData.H}`} width="100%" height={108} style={{ display: 'block' }}>
-              <line x1={10} y1={chartData.H - 12} x2={chartData.W - 10} y2={chartData.H - 12} stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
-              <path d={chartData.totalPath} fill="none" stroke="#5EEAD4" strokeWidth="2" />
-              {chartData.debtPath && (
-                <path d={chartData.debtPath} fill="none" stroke="#FCA5A5" strokeWidth="1.5" strokeDasharray="3 3" />
-              )}
-              {chartData.pts.map((p, i) => {
-                const cx = chartData.xAt(i)
-                const cy = chartData.yAt(p.balance + p.savings)
-                const isSelected = (selectedPointIdx ?? chartData.lowestIdx) === i
-                const isLow = i === chartData.lowestIdx
-                return (
-                  <g key={`${p.turnIndex}-${i}`} onClick={() => setSelectedPointIdx(i)} style={{ cursor: 'pointer' }}>
-                    <circle cx={cx} cy={cy} r={isSelected ? 5 : p.isCrisis || isLow ? 3.5 : 2.2} fill={p.isCrisis ? '#F87171' : isLow ? '#FCD34D' : '#5EEAD4'} />
-                    <circle cx={cx} cy={cy} r={10} fill="transparent" />
-                  </g>
-                )
-              })}
-            </svg>
-            {activeChartPoint && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5, color: '#D4D4D8', marginTop: 4, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                <span style={{ color: '#A1A1AA' }}>
-                  {formatSimDate(activeChartPoint.month, activeChartPoint.day, lang, true)}
-                  {selectedPointIdx === null ? (isEn ? ' · Lowest point' : ' · Titik terendah') : ''}
-                </span>
-                <span className="tabular-nums" style={{ fontWeight: 600, color: '#5EEAD4' }}>
-                  {formatIDR(activeChartPoint.balance + activeChartPoint.savings)}
-                  {activeChartPoint.debt > 0 ? ` · ${t.debt} ${formatIDR(activeChartPoint.debt)}` : ''}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Fair Categorized Financial Breakdown (100% Accounting Reconciled!) */}
-        <div style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#FFFFFF' }}>
-              <Receipt size={12} color="#5EEAD4" />
-              {isEn ? 'Reconciled 2-Month Breakdown' : 'Rincian Arus Kas 2 Bulan'}
-            </div>
-            <span className="tabular-nums" style={{ fontSize: 10.5, color: '#A1A1AA' }}>
-              {isEn ? 'Total funds: ' : 'Total dana: '}
-              {formatIDR(ledgerSummary.totalAvailable)}
-            </span>
-          </div>
-
-          <div style={{ height: 6, borderRadius: 2, overflow: 'hidden', display: 'flex', background: 'rgba(255,255,255,0.1)' }}>
-            {ledgerSummary.rows.map((r) => (
-              <div key={r.key} style={{ width: `${Math.max(1, r.pct)}%`, background: r.color }} />
-            ))}
-            <div
+        {/* 1. Calm Hero Title + Archetype + Personal Reflection */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <h2
               style={{
-                width: `${Math.max(0, Math.round((ledgerSummary.finalTotal / ledgerSummary.totalAvailable) * 100))}%`,
-                background: '#10B981',
+                margin: 0,
+                fontSize: 22,
+                fontWeight: 700,
+                color: meta.accent,
+                letterSpacing: '-0.02em',
+                lineHeight: 1.2,
               }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11.5 }}>
-            {ledgerSummary.rows.map((r) => (
-              <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ color: '#A1A1AA' }}>
-                  <span style={{ color: r.color }}>■</span> {isEn ? r.en : r.id}
-                </span>
-                <span className="tabular-nums" style={{ fontWeight: 600, color: '#E4E4E7' }}>
-                  {formatIDR(r.amount)} ({r.pct}%)
-                </span>
-              </div>
-            ))}
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-              <span style={{ color: '#A1A1AA' }}>
-                <span style={{ color: '#10B981' }}>■</span>{' '}
-                {game.unbudgetedMode
-                  ? isEn
-                    ? 'Remaining Balance'
-                    : 'Saldo Tersisa'
-                  : isEn
-                    ? 'Remaining (Cash + Emergency)'
-                    : 'Tersisa (Saldo + Darurat)'}
-              </span>
-              <span className="tabular-nums" style={{ fontWeight: 600, color: '#6EE7B7' }}>
-                {formatIDR(ledgerSummary.finalTotal)} ({Math.round((ledgerSummary.finalTotal / ledgerSummary.totalAvailable) * 100)}%)
-              </span>
-            </div>
-            <div className="tabular-nums" style={{ fontSize: 10.5, color: '#71717A', paddingTop: 2 }}>
-              {isEn ? 'Check: ' : 'Rekonsiliasi: '}
-              {formatIDR(game.initialBalanceTotal)} + {formatIDR(ledgerSummary.totalIn)} − {formatIDR(ledgerSummary.totalOut)} ={' '}
-              {formatIDR(ledgerSummary.finalTotal)}
+            >
+              {isEn ? meta.titleEn : meta.titleId}
+            </h2>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 500, color: archetype.accent }}>
+              <UserCheck size={13.5} />
+              <span>{isEn ? archetype.titleEn : archetype.titleId}</span>
             </div>
           </div>
-        </div>
 
-        {/* Top 3–4 Most Impactful Turning Points + Expandable Full Log */}
-        {topTurningPoints.length > 0 && (
-          <div style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: '#FFFFFF' }}>
-                {isEn ? 'Key Turning Points' : 'Keputusan Paling Berdampak'}
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAllDecisions((v) => !v)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  padding: 0,
-                  color: '#5EEAD4',
-                  fontSize: 11,
-                  fontWeight: 500,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 3,
-                  cursor: 'pointer',
-                }}
-              >
-                {showAllDecisions
-                  ? isEn
-                    ? 'Hide full log'
-                    : 'Ringkas'
-                  : isEn
-                    ? `All (${chronologicalFeed.length})`
-                    : `Semua (${chronologicalFeed.length})`}
-                {showAllDecisions ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              {(showAllDecisions ? chronologicalFeed : topTurningPoints).map((item) =>
-                renderDecisionCard(item, !showAllDecisions)
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Interactive Counterfactual ("Bagaimana Jika...?" Arithmetic Explorer) */}
-        <div style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#FFFFFF' }}>
-            <SlidersHorizontal size={12} color="#5EEAD4" />
-            {isEn ? 'What If? (Arithmetic Estimate)' : 'Bagaimana Jika? (Estimasi Aritmetika)'}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            {whatIfOptions.map((opt) => {
-              const active = selectedWhatIf === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setSelectedWhatIf(active ? null : opt.id)}
-                  style={{
-                    textAlign: 'left',
-                    padding: '8px 10px',
-                    borderRadius: 2,
-                    border: `1px solid ${active ? 'rgba(94,234,212,0.5)' : 'rgba(255,255,255,0.09)'}`,
-                    background: active ? 'rgba(15,118,110,0.22)' : 'rgba(255,255,255,0.03)',
-                    color: '#E4E4E7',
-                    fontSize: 11.5,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 4,
-                  }}
-                >
-                  <div style={{ fontWeight: 500, color: active ? '#FFFFFF' : '#D4D4D8' }}>
-                    {isEn ? opt.labelEn : opt.labelId}
-                  </div>
-                  {active && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, paddingTop: 3, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                      <div className="tabular-nums" style={{ fontSize: 12, fontWeight: 600, color: opt.newCash >= 0 ? '#6EE7B7' : '#FCA5A5' }}>
-                        {isEn ? 'Est. Final Cash: ' : 'Est. Sisa Dana: '}
-                        {formatIDR(opt.newCash)}
-                        {opt.newDebt > 0 ? ` · ${t.debt} ${formatIDR(opt.newDebt)}` : ''}
-                      </div>
-                      <div style={{ fontSize: 11, color: '#CBD5E1', lineHeight: 1.45 }}>
-                        {isEn ? opt.noteEn : opt.noteId}
-                      </div>
-                    </div>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-          <div style={{ fontSize: 10.5, color: '#71717A' }}>
-            {isEn
-              ? 'Direct arithmetic estimate only—not a full re-simulation of alternate story branches.'
-              : 'Estimasi aritmetika langsung — bukan simulasi ulang seluruh percabangan cerita.'}
-          </div>
-        </div>
-
-        {/* Rich Multi-Dimensional Behavioral Profile + Early vs Late Comparison */}
-        <div style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#FFFFFF' }}>
-            <Compass size={12} color="#5EEAD4" />
-            {isEn ? 'Behavioral Profile' : 'Profil Perilaku'}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            {behavioralDimensions.map((dim) => (
-              <div
-                key={dim.label}
-                style={{
-                  padding: '7px 9px',
-                  borderRadius: 2,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.07)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  fontSize: 11.5,
-                }}
-              >
-                <span style={{ color: '#A1A1AA', flexShrink: 0 }}>{dim.label}</span>
-                <span style={{ color: '#E4E4E7', fontWeight: 500, textAlign: 'right' }}>{dim.value}</span>
-              </div>
-            ))}
-          </div>
-
-          <div style={{ fontSize: 11, color: '#A1A1AA', paddingTop: 2 }}>
-            {t.detectedPattern}:{' '}
-            <strong style={{ color: dominant === 'none' ? '#6EE7B7' : '#FCD34D', fontWeight: 600 }}>
-              {dominant === 'none'
-                ? t.noPattern
-                : isEn
-                  ? VULNERABILITY_LABELS[dominant].en
-                  : VULNERABILITY_LABELS[dominant].id}
-            </strong>
-          </div>
-        </div>
-
-        {/* Early vs Late Comparison (shows honest insufficient-evidence note when data is sparse) */}
-        <section style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: 11.5, lineHeight: 1.5, color: '#D4D4D8' }}>
-          <strong style={{ fontWeight: 600, color: '#FFFFFF', fontSize: 12 }}>
-            {isEn ? 'Early (Sep 2–3) vs Later Decisions' : 'Perbandingan Awal (2–3 Sep) vs Setelahnya'}
-          </strong>
-          {comparison ? (
-            <>
-              <p style={{ margin: '4px 0' }}>{comparison}</p>
-              <div style={{ fontSize: 10.5, color: '#71717A' }}>
-                {isEn
-                  ? 'Counts only decisions where both free and paid options were affordable.'
-                  : 'Hanya menghitung keputusan saat opsi gratis dan berbayar sama-sama terjangkau.'}
-              </div>
-            </>
-          ) : (
-            <p style={{ margin: '4px 0', color: '#A1A1AA' }}>
-              {isEn
-                ? 'Insufficient matched early-vs-late evidence in this run to claim a behavioral shift.'
-                : 'Bukti perbandingan keputusan awal dan akhir belum mencukupi di run ini untuk menyimpulkan perubahan pola.'}
-            </p>
-          )}
-        </section>
-
-        {!game.unbudgetedMode && (crossBudget.count > 0 || crossBudget.fromFun > 0) && (
-          <section style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,.1)', fontSize: 12, lineHeight: 1.55 }}>
-            <strong style={{ fontWeight: 600 }}>{isEn ? 'Spending across budgets' : 'Pemakaian lintas pos'}</strong>
-            {crossBudget.count > 0 && (
-              <p style={{ margin: '4px 0' }}>
-                {isEn
-                  ? 'You covered a Fun shortfall on ' + crossBudget.count + ' occasions using '
-                  : 'Kamu menutup kekurangan Jajan sebanyak ' + crossBudget.count + ' kali dengan '}
-                {[
-                  crossBudget.fromMeals && formatIDR(crossBudget.fromMeals) + (isEn ? ' from Essentials' : ' dari Makan & Kuliah'),
-                  crossBudget.fromReserve && formatIDR(crossBudget.fromReserve) + (isEn ? ' from the Emergency fund' : ' dari Dana Darurat'),
-                ]
-                  .filter(Boolean)
-                  .join(isEn ? ' and ' : ' dan ')}
-                .
-              </p>
-            )}
-            {crossBudget.fromFun > 0 && (
-              <p style={{ margin: '4px 0' }}>
-                {isEn
-                  ? 'You also used ' + formatIDR(crossBudget.fromFun) + ' from Fun for essentials.'
-                  : 'Untuk Makan & Kuliah, kamu memakai ' + formatIDR(crossBudget.fromFun) + ' dari Jajan.'}
-              </p>
-            )}
-          </section>
-        )}
-
-        {/* Insider X-Ray Breakdown — revealed ONLY at Debrief IF the player fell into Judol or Pinjol! */}
-        {(game.tookJudol || game.tookPinjol) && (
-          <div
+          <p
             style={{
-              padding: '10px 11px',
-              borderRadius: 2,
-              background: 'rgba(127, 29, 29, 0.25)',
-              border: '1px solid rgba(248, 113, 113, 0.42)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              fontSize: 11.5,
-              lineHeight: 1.5,
-              color: '#E4E4E7',
+              margin: 0,
+              fontSize: 13,
+              lineHeight: 1.65,
+              color: '#D4D4D8',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#FCA5A5' }}>
-              <AlertTriangle size={12} />
-              {isEn ? 'Behind the Trap You Experienced' : 'Di Balik Layar Sistem yang Menjeratmu'}
-            </div>
-            {game.tookJudol && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <div style={{ fontWeight: 600, color: '#FCD34D' }}>
-                  {isEn ? 'How Online Gambling Algorithms Rig Outcomes:' : 'Cara Kerja Server Judol (Kenapa Selalu Kalah):'}
-                </div>
-                <div>
-                  • <strong>Honeymoon RTP (~95%):</strong>{' '}
-                  {isEn
-                    ? 'Early spins are tuned to win so dopamine convinces you it is easy.'
-                    : 'Putaran awal sengaja dibuat menang biar kamu yakin ini gampang.'}
-                </div>
-                <div>
-                  • <strong>Withdraw Lock (Turnover 5×):</strong>{' '}
-                  {isEn
-                    ? 'Blocks early cash-outs until your wins cycle back into the house.'
-                    : 'Mengunci penarikan dana agar kemenangan awal terus diputar lagi.'}
-                </div>
-                <div>
-                  • <strong>Near-Miss & Drain Phase (~8% RTP):</strong>{' '}
-                  {isEn
-                    ? 'Displays "7 · 7 · ✕" near-misses while silently draining your entire deposit.'
-                    : 'Menampilkan "7 · 7 · ✕" untuk memicu rasa tanggung sambil menguras seluruh modal.'}
-                </div>
-              </div>
-            )}
-            {game.tookPinjol && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <div style={{ fontWeight: 600, color: '#FCA5A5' }}>
-                  {isEn ? 'How Predatory Loans & PayLater Escalate:' : 'Cara Kerja Pinjol & PayLater Berbunga Tinggi:'}
-                </div>
-                <div>
-                  • <strong>{isEn ? 'Upfront Fee Cut & High APR:' : 'Potongan Admin di Awal & Bunga Efektif:'}</strong>{' '}
-                  {isEn
-                    ? 'Upfront 18–24% admin cuts + monthly fees translate to 136%–570% annualized APR.'
-                    : 'Potongan admin 18–24% + bunga/biaya layanan setara 136%–570% bunga efektif per tahun.'}
-                </div>
-                <div>
-                  • <strong>{isEn ? 'Contacts & SLIK OJK Impact:' : 'Akses Kontak & Catatan SLIK OJK:'}</strong>{' '}
-                  {isEn
-                    ? 'Illegal apps scrape phonebooks for harassment, while licensed defaults lock SLIK OJK for 24+ months.'
-                    : 'Aplikasi ilegal menyedot kontak untuk teror DC, sedangkan galbay legal mengunci skor SLIK OJK minimal 24 bulan.'}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* AI Behavioral Review */}
-        <div style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#5EEAD4', marginBottom: 4 }}>
-            <Sparkles size={12} />
-            {t.aiReview}
-          </div>
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.55, color: '#E4E4E7' }}>
             {game.aiDebrief}
           </p>
         </div>
 
-        {previousRun && (
-          <div style={{ paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: 11.5 }}>
-            <div style={{ fontWeight: 600, color: '#A1A1AA', marginBottom: 5 }}>
-              {previousRun.attemptNumber === game.attemptNumber
-                ? isEn
-                  ? 'Previous Run vs This Run'
-                  : 'Run Sebelumnya vs Run Ini'
-                : `Run #${previousRun.attemptNumber} vs Run #${game.attemptNumber}`}
+        {/* 2. One Calm, Unified Snapshot Card (Replaces 8 crowded micro-cards!) */}
+        <div style={{ ...calmCardStyle, padding: '16px 16px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Primary Financial & Decision Quality Row */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <div>
+              <div style={{ fontSize: 11, color: '#8B92A0', marginBottom: 4 }}>
+                {isEn ? 'Ending Funds' : 'Sisa Dana Akhir'}
+              </div>
+              <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 700, color: '#FAFAFA' }}>
+                {formatIDR(ledgerSummary.finalTotal)}
+              </div>
+              <div className="tabular-nums" style={{ fontSize: 11.5, color: game.debt > 0 ? '#FCA5A5' : '#5EEAD4', marginTop: 3 }}>
+                {game.debt > 0 ? `${t.debt} ${formatIDR(game.debt)}` : isEn ? 'Debt-free' : 'Bebas utang'}
+              </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4 }}>
-              <span style={{ color: '#A1A1AA' }}>{t.score}</span>
-              <span className="tabular-nums" style={{ textAlign: 'right', color: '#D4D4D8' }}>{previousRun.resilienceScore}</span>
-              <span className="tabular-nums" style={{ textAlign: 'right', fontWeight: 600, color: '#FFFFFF' }}>{game.resilienceScore}</span>
-              <span style={{ color: '#A1A1AA' }}>{t.debt}</span>
-              <span className="tabular-nums" style={{ textAlign: 'right', color: '#D4D4D8' }}>{formatIDR(previousRun.finalDebt)}</span>
-              <span className="tabular-nums" style={{ textAlign: 'right', fontWeight: 600, color: '#FFFFFF' }}>{formatIDR(game.debt)}</span>
+
+            <div>
+              <div style={{ fontSize: 11, color: '#8B92A0', marginBottom: 4 }}>
+                {isEn ? 'Decision Quality' : 'Kualitas Keputusan'}
+              </div>
+              <div
+                className="tabular-nums"
+                style={{
+                  fontSize: 17,
+                  fontWeight: 700,
+                  color: game.decisionQualityScore >= 70 ? '#5EEAD4' : '#FCD34D',
+                }}
+              >
+                {game.decisionQualityScore}
+                <span style={{ fontSize: 12, fontWeight: 500, color: '#71717A' }}>/100</span>
+              </div>
+              <div style={{ fontSize: 11.5, color: '#8B92A0', marginTop: 3 }}>
+                {isEn ? 'Separate from luck/tier' : 'Terpisah dari nasib'}
+              </div>
             </div>
+          </div>
+
+          {/* 3 Calm Life Pillars */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 1fr',
+              gap: 10,
+              paddingTop: 14,
+              borderTop: '1px solid #22252D',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 10.5, color: '#8B92A0', display: 'flex', alignItems: 'center', gap: 4 }}>
+                <ShieldCheck size={11} color={TONE_COLOR[pillars.slik.tone]} />
+                SLIK OJK
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: TONE_COLOR[pillars.slik.tone], marginTop: 4 }}>
+                {pillars.slik.code}
+              </div>
+              <div style={{ fontSize: 11, color: '#A1A1AA', marginTop: 2 }}>
+                {isEn ? pillars.slik.statusEn : pillars.slik.statusId}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 10.5, color: '#8B92A0', display: 'flex', alignItems: 'center', gap: 4 }}>
+                <GraduationCap size={11} color={TONE_COLOR[pillars.academic.tone]} />
+                {isEn ? 'Academic' : 'Akademik'}
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: TONE_COLOR[pillars.academic.tone], marginTop: 4 }}>
+                {pillars.academic.grade}
+              </div>
+              <div style={{ fontSize: 11, color: '#A1A1AA', marginTop: 2 }}>
+                {isEn ? pillars.academic.statusEn : pillars.academic.statusId}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 10.5, color: '#8B92A0', display: 'flex', alignItems: 'center', gap: 4 }}>
+                <Heart size={11} color={TONE_COLOR[pillars.social.tone]} />
+                {isEn ? 'Social' : 'Relasi'}
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: TONE_COLOR[pillars.social.tone], marginTop: 4 }}>
+                {isEn ? pillars.social.statusEn : pillars.social.statusId}
+              </div>
+              <div className="tabular-nums" style={{ fontSize: 11, color: '#A1A1AA', marginTop: 2 }}>
+                {t.stress} {game.stress}%
+              </div>
+            </div>
+          </div>
+
+          {/* Gentle Context Footnote */}
+          <div
+            style={{
+              paddingTop: 12,
+              borderTop: '1px solid #22252D',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              fontSize: 11.5,
+              lineHeight: 1.55,
+              color: '#9CA3AF',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <span>
+                {isEn ? 'External Pressure' : 'Tekanan Eksternal'}:{' '}
+                <strong style={{ color: TONE_COLOR[externalHardshipLabel.tone], fontWeight: 600 }}>
+                  {isEn ? externalHardshipLabel.en : externalHardshipLabel.id}
+                </strong>
+              </span>
+              <span>
+                {isEn ? 'Recovery' : 'Daya Pulih'}:{' '}
+                <strong style={{ color: TONE_COLOR[recoveryLabel.tone], fontWeight: 600 }}>
+                  {isEn ? recoveryLabel.en : recoveryLabel.id}
+                </strong>
+              </span>
+            </div>
+            <div>{isEn ? pillars.slik.impactEn : pillars.slik.impactId}</div>
+          </div>
+        </div>
+
+        {/* 3. Optional Calm "Behind the System" X-Ray (ONLY if player fell into Pinjol/Judol) */}
+        {(game.tookJudol || game.tookPinjol) && (
+          <div style={{ ...calmCardStyle, borderColor: 'rgba(248, 113, 113, 0.3)', overflow: 'hidden' }}>
+            {renderAccordionHeader(
+              'xray',
+              <AlertTriangle size={14} color="#FCA5A5" />,
+              isEn ? 'Behind the System You Faced' : 'Di Balik Sistem yang Menjeratmu',
+              isEn ? 'Read breakdown' : 'Lihat mekanisme'
+            )}
+            {openSection === 'xray' && (
+              <div
+                style={{
+                  padding: '0 16px 16px',
+                  borderTop: '1px solid #22252D',
+                  paddingTop: 14,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  fontSize: 12,
+                  lineHeight: 1.6,
+                  color: '#D4D4D8',
+                }}
+              >
+                {game.tookJudol && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ fontWeight: 600, color: '#FCD34D' }}>
+                      {isEn ? 'How Online Gambling Algorithms Rig Outcomes:' : 'Cara Kerja Server Judol:'}
+                    </div>
+                    <div>• <strong>Honeymoon RTP (~95%):</strong> {isEn ? 'Early spins are tuned to win so dopamine convinces you it is easy.' : 'Putaran awal sengaja dibuat menang biar terasa gampang.'}</div>
+                    <div>• <strong>Withdraw Lock (Turnover 5×):</strong> {isEn ? 'Blocks early cash-outs until wins cycle back into the house.' : 'Mengunci penarikan dana agar kemenangan awal terus diputar lagi.'}</div>
+                    <div>• <strong>Near-Miss & Drain (~8% RTP):</strong> {isEn ? 'Displays "7 · 7 · ✕" near-misses while silently draining your balance.' : 'Menampilkan "7 · 7 · ✕" untuk memicu rasa tanggung sambil menguras modal.'}</div>
+                  </div>
+                )}
+                {game.tookPinjol && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ fontWeight: 600, color: '#FCA5A5' }}>
+                      {isEn ? 'How Predatory Loans & PayLater Escalate:' : 'Cara Kerja Pinjol & PayLater Berbunga Tinggi:'}
+                    </div>
+                    <div>• <strong>{isEn ? 'Upfront Fee Cut & APR:' : 'Potongan Admin & Bunga Efektif:'}</strong> {isEn ? '18–24% upfront cuts + monthly fees equal 136%–570% annualized APR.' : 'Potongan admin 18–24% + biaya layanan setara 136%–570% per tahun.'}</div>
+                    <div>• <strong>{isEn ? 'Contacts & SLIK OJK:' : 'Akses Kontak & SLIK OJK:'}</strong> {isEn ? 'Illegal apps scrape contacts for harassment; licensed defaults lock SLIK OJK for 24+ months.' : 'Aplikasi ilegal menyedot kontak untuk teror DC, sedangkan galbay legal mengunci SLIK OJK minimal 24 bulan.'}</div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
+        {/* 4. Explore Deeper — Whisper-Quiet Progressive Accordions (Zero Bombardment!) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 600, color: '#71717A', letterSpacing: '0.02em', paddingLeft: 2 }}>
+            {isEn ? 'EXPLORE DETAILS' : 'LIHAT RINCIAN'}
+          </div>
+
+          {/* Accordion A: Financial Journey & Reconciled Cashflow */}
+          <div style={{ ...calmCardStyle, overflow: 'hidden' }}>
+            {renderAccordionHeader(
+              'cashflow',
+              <TrendingUp size={14} color="#5EEAD4" />,
+              isEn ? 'Journey & Cashflow' : 'Perjalanan & Arus Kas',
+              `${remainingPct}% ${isEn ? 'left' : 'tersisa'}`
+            )}
+            {openSection === 'cashflow' && (
+              <div style={{ padding: '4px 16px 18px', borderTop: '1px solid #22252D', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Minimalist SVG Trajectory */}
+                <div style={{ paddingTop: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: '#E4E4E7' }}>
+                      {isEn ? '2-Month Balance Trajectory' : 'Grafik Saldo 2 Bulan'}
+                    </span>
+                    <span style={{ fontSize: 10.5, color: '#71717A' }}>
+                      {isEn ? 'Tap dots to inspect' : 'Klik titik untuk detail'}
+                    </span>
+                  </div>
+                  <div style={{ padding: '10px 10px 8px', borderRadius: 2, background: '#0E1014', border: '1px solid #22252D' }}>
+                    <svg viewBox={`0 0 ${chartData.W} ${chartData.H}`} width="100%" height={104} style={{ display: 'block' }}>
+                      <line x1={10} y1={chartData.H - 12} x2={chartData.W - 10} y2={chartData.H - 12} stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
+                      <path d={chartData.totalPath} fill="none" stroke="#5EEAD4" strokeWidth="2" />
+                      {chartData.debtPath && (
+                        <path d={chartData.debtPath} fill="none" stroke="#FCA5A5" strokeWidth="1.5" strokeDasharray="3 3" />
+                      )}
+                      {chartData.pts.map((p, i) => {
+                        const cx = chartData.xAt(i)
+                        const cy = chartData.yAt(p.balance + p.savings)
+                        const isSelected = (selectedPointIdx ?? chartData.lowestIdx) === i
+                        const isLow = i === chartData.lowestIdx
+                        return (
+                          <g key={`${p.turnIndex}-${i}`} onClick={() => setSelectedPointIdx(i)} style={{ cursor: 'pointer' }}>
+                            <circle cx={cx} cy={cy} r={isSelected ? 5 : p.isCrisis || isLow ? 3.5 : 2.2} fill={p.isCrisis ? '#F87171' : isLow ? '#FCD34D' : '#5EEAD4'} />
+                            <circle cx={cx} cy={cy} r={10} fill="transparent" />
+                          </g>
+                        )
+                      })}
+                    </svg>
+                    {activeChartPoint && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#D4D4D8', marginTop: 6, paddingTop: 6, borderTop: '1px solid #1E2028' }}>
+                        <span style={{ color: '#9CA3AF' }}>
+                          {formatSimDate(activeChartPoint.month, activeChartPoint.day, lang, true)}
+                          {selectedPointIdx === null ? (isEn ? ' · Lowest' : ' · Terendah') : ''}
+                        </span>
+                        <span className="tabular-nums" style={{ fontWeight: 600, color: '#5EEAD4' }}>
+                          {formatIDR(activeChartPoint.balance + activeChartPoint.savings)}
+                          {activeChartPoint.debt > 0 ? ` · ${t.debt} ${formatIDR(activeChartPoint.debt)}` : ''}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Reconciled Cashflow Breakdown */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600, color: '#E4E4E7' }}>
+                      <Receipt size={12} color="#5EEAD4" />
+                      {isEn ? 'Cashflow Breakdown' : 'Rincian Arus Kas'}
+                    </span>
+                    <span className="tabular-nums" style={{ fontSize: 11, color: '#8B92A0' }}>
+                      {formatIDR(ledgerSummary.totalAvailable)}
+                    </span>
+                  </div>
+
+                  <div style={{ height: 6, borderRadius: 2, overflow: 'hidden', display: 'flex', background: '#1E2128' }}>
+                    {ledgerSummary.rows.map((r) => (
+                      <div key={r.key} style={{ width: `${Math.max(1, r.pct)}%`, background: r.color }} />
+                    ))}
+                    <div style={{ width: `${Math.max(0, remainingPct)}%`, background: '#10B981' }} />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 12 }}>
+                    {ledgerSummary.rows.map((r) => (
+                      <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                        <span style={{ color: '#9CA3AF' }}>
+                          <span style={{ color: r.color }}>■</span> {isEn ? r.en : r.id}
+                        </span>
+                        <span className="tabular-nums" style={{ fontWeight: 600, color: '#E4E4E7' }}>
+                          {formatIDR(r.amount)} ({r.pct}%)
+                        </span>
+                      </div>
+                    ))}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, paddingTop: 7, borderTop: '1px solid #22252D' }}>
+                      <span style={{ color: '#9CA3AF' }}>
+                        <span style={{ color: '#10B981' }}>■</span>{' '}
+                        {game.unbudgetedMode
+                          ? isEn ? 'Remaining Balance' : 'Saldo Tersisa'
+                          : isEn ? 'Remaining (Cash + Reserve)' : 'Tersisa (Saldo + Darurat)'}
+                      </span>
+                      <span className="tabular-nums" style={{ fontWeight: 600, color: '#5EEAD4' }}>
+                        {formatIDR(ledgerSummary.finalTotal)} ({remainingPct}%)
+                      </span>
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: 10.5, color: '#71717A', paddingTop: 2 }}>
+                      {isEn ? 'Reconciliation: ' : 'Rekonsiliasi: '}
+                      {formatIDR(game.initialBalanceTotal)} + {formatIDR(ledgerSummary.totalIn)} − {formatIDR(ledgerSummary.totalOut)} = {formatIDR(ledgerSummary.finalTotal)}
+                    </div>
+                  </div>
+                </div>
+
+                {!game.unbudgetedMode && (crossBudget.count > 0 || crossBudget.fromFun > 0) && (
+                  <div style={{ paddingTop: 12, borderTop: '1px solid #22252D', fontSize: 12, lineHeight: 1.55, color: '#9CA3AF' }}>
+                    <div style={{ fontWeight: 600, color: '#E4E4E7', marginBottom: 4 }}>
+                      {isEn ? 'Cross-Budget Transfers' : 'Pemakaian Lintas Pos'}
+                    </div>
+                    {crossBudget.count > 0 && (
+                      <p style={{ margin: '0 0 4px' }}>
+                        {isEn
+                          ? `You covered a Fun shortfall ${crossBudget.count}× using `
+                          : `Kamu menutup kekurangan Jajan ${crossBudget.count}× dengan `}
+                        {[
+                          crossBudget.fromMeals && formatIDR(crossBudget.fromMeals) + (isEn ? ' from Essentials' : ' dari Makan & Kuliah'),
+                          crossBudget.fromReserve && formatIDR(crossBudget.fromReserve) + (isEn ? ' from Emergency' : ' dari Dana Darurat'),
+                        ]
+                          .filter(Boolean)
+                          .join(isEn ? ' and ' : ' dan ')}
+                        .
+                      </p>
+                    )}
+                    {crossBudget.fromFun > 0 && (
+                      <p style={{ margin: 0 }}>
+                        {isEn
+                          ? `You also moved ${formatIDR(crossBudget.fromFun)} from Fun into Essentials.`
+                          : `Kamu juga memakai ${formatIDR(crossBudget.fromFun)} dari Jajan untuk Makan & Kuliah.`}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Accordion B: Key Turning Points */}
+          {topTurningPoints.length > 0 && (
+            <div style={{ ...calmCardStyle, overflow: 'hidden' }}>
+              {renderAccordionHeader(
+                'turningPoints',
+                <Sparkles size={14} color="#7DD3FC" />,
+                isEn ? 'Key Turning Points' : 'Keputusan Paling Berdampak',
+                `${chronologicalFeed.length} ${isEn ? 'decisions' : 'pilihan'}`
+              )}
+              {openSection === 'turningPoints' && (
+                <div style={{ padding: '12px 16px 16px', borderTop: '1px solid #22252D', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: 11.5, color: '#8B92A0' }}>
+                      {showAllDecisions
+                        ? isEn ? 'Showing all decisions' : 'Menampilkan semua keputusan'
+                        : isEn ? 'Top 4 moments from your run' : '4 momen paling menentukan'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAllDecisions((v) => !v)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        color: '#5EEAD4',
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {showAllDecisions
+                        ? isEn ? 'Show highlights' : 'Tampilkan ringkas'
+                        : isEn ? `View all (${chronologicalFeed.length})` : `Lihat semua (${chronologicalFeed.length})`}
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {(showAllDecisions ? chronologicalFeed : topTurningPoints).map((item) =>
+                      renderDecisionCard(item, !showAllDecisions)
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Accordion C: Behavioral Profile & Run Comparison */}
+          <div style={{ ...calmCardStyle, overflow: 'hidden' }}>
+            {renderAccordionHeader(
+              'profile',
+              <Compass size={14} color="#A5B4FC" />,
+              isEn ? 'Behavioral Profile' : 'Profil Perilaku',
+              dominant === 'none'
+                ? isEn ? 'Balanced' : 'Terkendali'
+                : isEn ? VULNERABILITY_LABELS[dominant].en : VULNERABILITY_LABELS[dominant].id
+            )}
+            {openSection === 'profile' && (
+              <div style={{ padding: '14px 16px 18px', borderTop: '1px solid #22252D', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: '#9CA3AF' }}>
+                  {isEn ? archetype.descEn : archetype.descId}
+                </p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {behavioralDimensions.map((dim) => (
+                    <div
+                      key={dim.label}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 2,
+                        background: '#181B21',
+                        border: '1px solid #262A33',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        fontSize: 12,
+                      }}
+                    >
+                      <span style={{ color: '#8B92A0', flexShrink: 0 }}>{dim.label}</span>
+                      <span style={{ color: '#E4E4E7', fontWeight: 500, textAlign: 'right' }}>{dim.value}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ fontSize: 12, color: '#9CA3AF' }}>
+                  {t.detectedPattern}:{' '}
+                  <strong style={{ color: dominant === 'none' ? '#5EEAD4' : '#FCD34D', fontWeight: 600 }}>
+                    {dominant === 'none'
+                      ? t.noPattern
+                      : isEn
+                        ? VULNERABILITY_LABELS[dominant].en
+                        : VULNERABILITY_LABELS[dominant].id}
+                  </strong>
+                </div>
+
+                <div style={{ paddingTop: 12, borderTop: '1px solid #22252D', fontSize: 12, lineHeight: 1.6, color: '#D4D4D8' }}>
+                  <div style={{ fontWeight: 600, color: '#F4F4F5', marginBottom: 4 }}>
+                    {isEn ? 'Early (Sep 2–3) vs Later Decisions' : 'Perbandingan Awal (2–3 Sep) vs Setelahnya'}
+                  </div>
+                  {comparison ? (
+                    <>
+                      <p style={{ margin: '0 0 4px' }}>{comparison}</p>
+                      <div style={{ fontSize: 11, color: '#71717A' }}>
+                        {isEn
+                          ? 'Counts only decisions where both free and paid options were affordable.'
+                          : 'Hanya menghitung keputusan saat opsi gratis dan berbayar sama-sama terjangkau.'}
+                      </div>
+                    </>
+                  ) : (
+                    <p style={{ margin: 0, color: '#8B92A0' }}>
+                      {isEn
+                        ? 'Insufficient matched early-vs-late evidence in this run to claim a behavioral shift.'
+                        : 'Bukti perbandingan keputusan awal dan akhir belum mencukupi di run ini untuk menyimpulkan perubahan pola.'}
+                    </p>
+                  )}
+                </div>
+
+                {previousRun && (
+                  <div style={{ paddingTop: 12, borderTop: '1px solid #22252D', fontSize: 12 }}>
+                    <div style={{ fontWeight: 600, color: '#9CA3AF', marginBottom: 8 }}>
+                      {previousRun.attemptNumber === game.attemptNumber
+                        ? isEn ? 'Previous Run vs This Run' : 'Run Sebelumnya vs Run Ini'
+                        : `Run #${previousRun.attemptNumber} vs Run #${game.attemptNumber}`}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+                      <span style={{ color: '#8B92A0' }}>{t.score}</span>
+                      <span className="tabular-nums" style={{ textAlign: 'right', color: '#9CA3AF' }}>{previousRun.resilienceScore}</span>
+                      <span className="tabular-nums" style={{ textAlign: 'right', fontWeight: 600, color: '#FAFAFA' }}>{game.resilienceScore}</span>
+                      <span style={{ color: '#8B92A0' }}>{t.debt}</span>
+                      <span className="tabular-nums" style={{ textAlign: 'right', color: '#9CA3AF' }}>{formatIDR(previousRun.finalDebt)}</span>
+                      <span className="tabular-nums" style={{ textAlign: 'right', fontWeight: 600, color: '#FAFAFA' }}>{formatIDR(game.debt)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Accordion D: What If? Arithmetic Explorer */}
+          <div style={{ ...calmCardStyle, overflow: 'hidden' }}>
+            {renderAccordionHeader(
+              'whatIf',
+              <SlidersHorizontal size={14} color="#FCD34D" />,
+              isEn ? 'What If? Explorer' : 'Bagaimana Jika?',
+              `${whatIfOptions.length} ${isEn ? 'scenarios' : 'skenario'}`
+            )}
+            {openSection === 'whatIf' && (
+              <div style={{ padding: '12px 16px 16px', borderTop: '1px solid #22252D', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {whatIfOptions.map((opt) => {
+                  const active = selectedWhatIf === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSelectedWhatIf(active ? null : opt.id)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '11px 12px',
+                        borderRadius: 2,
+                        border: `1px solid ${active ? 'rgba(94,234,212,0.45)' : '#262A33'}`,
+                        background: active ? 'rgba(15,118,110,0.2)' : '#181B21',
+                        color: '#E4E4E7',
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ fontWeight: 500, color: active ? '#FFFFFF' : '#D4D4D8', lineHeight: 1.4 }}>
+                        {isEn ? opt.labelEn : opt.labelId}
+                      </div>
+                      {active && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 600, color: opt.newCash >= 0 ? '#5EEAD4' : '#FCA5A5' }}>
+                            {isEn ? 'Est. Final Cash: ' : 'Est. Sisa Dana: '}
+                            {formatIDR(opt.newCash)}
+                            {opt.newDebt > 0 ? ` · ${t.debt} ${formatIDR(opt.newDebt)}` : ''}
+                          </div>
+                          <div style={{ fontSize: 11.5, color: '#CBD5E1', lineHeight: 1.5 }}>
+                            {isEn ? opt.noteEn : opt.noteId}
+                          </div>
+                        </div>
+                      )}
+                    </button>
+                  )
+                })}
+                <div style={{ fontSize: 11, color: '#71717A', paddingTop: 2 }}>
+                  {isEn
+                    ? 'Direct arithmetic estimate only—not a full re-simulation of alternate branches.'
+                    : 'Estimasi aritmetika langsung — bukan simulasi ulang seluruh percabangan cerita.'}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 5. Calm Primary CTA */}
         <button
           type="button"
           onClick={replayNewAttempt}
           className="m-btn"
           style={{
             width: '100%',
-            padding: '12px 16px',
+            padding: '13px 16px',
             marginTop: 4,
             background: '#0F766E',
             borderColor: '#14B8A6',

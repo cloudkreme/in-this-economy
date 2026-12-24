@@ -1744,9 +1744,19 @@ export function generateDeterministicDebrief(state: GameState, ending: EndingTyp
         )
       }
     } else if (ending === 'debt_spiral' || ending === 'bankrupt') {
-      parts.push(
-        `Your simulation ended under heavy debt pressure (${formatIDR(state.debt)}). "Zero upfront" installments and fast loans feel effortless at first, but fees and compounding interest rapidly narrow your options.`
-      )
+      if (state.debt === 0) {
+        parts.push(
+          `Your simulation ended in a severe cash crunch because your balance and reserves were completely exhausted before the end of Month 2.`
+        )
+      } else if (!state.tookPinjol) {
+        parts.push(
+          `Your simulation ended under heavy informal debt pressure (${formatIDR(state.debt)}). Relying on personal borrowing without a cash buffer quickly strains both finances and trust.`
+        )
+      } else {
+        parts.push(
+          `Your simulation ended under heavy debt pressure (${formatIDR(state.debt)}). "Zero upfront" installments and fast loans feel effortless at first, but fees and compounding interest rapidly narrow your options.`
+        )
+      }
     } else if (ending === 'gambling_spiral') {
       parts.push(
         `Variable-reward traps and online gambling exploit sunk-cost thinking so losses escalate faster than expected.`
@@ -1780,9 +1790,19 @@ export function generateDeterministicDebrief(state: GameState, ending: EndingTyp
       )
     }
   } else if (ending === 'debt_spiral' || ending === 'bankrupt') {
-    parts.push(
-      `Simulasi berakhir dalam tekanan utang (${formatIDR(state.debt)}). Cicilan "Rp0 hari ini" dan pinjol sering terasa ringan di awal, tetapi potongan admin dan bunga mempersempit ruang gerakmu di bulan berikutnya.`
-    )
+    if (state.debt === 0) {
+      parts.push(
+        `Simulasi berakhir dalam krisis kas karena saldo dan dana cadangan terkuras habis sebelum akhir bulan kedua.`
+      )
+    } else if (!state.tookPinjol) {
+      parts.push(
+        `Simulasi berakhir dengan tanggungan utang pribadi (${formatIDR(state.debt)}). Mengandalkan pinjaman teman/keluarga tanpa cadangan kas cepat mempersempit ruang gerak dan membebani relasi.`
+      )
+    } else {
+      parts.push(
+        `Simulasi berakhir dalam tekanan utang (${formatIDR(state.debt)}). Cicilan "Rp0 hari ini" dan pinjol sering terasa ringan di awal, tetapi potongan admin dan bunga mempersempit ruang gerakmu di bulan berikutnya.`
+      )
+    }
   } else if (ending === 'gambling_spiral') {
     parts.push(
       `Jebakan gacha berlebih dan judi online memanfaatkan rasa "tanggung" agar kerugian terus membesar.`

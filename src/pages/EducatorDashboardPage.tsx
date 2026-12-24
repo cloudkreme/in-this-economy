@@ -1398,9 +1398,9 @@ export default function EducatorDashboardPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                   {activeSessions.slice(0, 4).map((s, idx) => (
                     <div key={s.userId} style={{ fontSize: 12.5, display: 'flex', justifyContent: 'space-between', padding: '8px 11px', background: 'rgba(20, 184, 166, 0.1)', border: '1px solid rgba(20, 184, 166, 0.25)', borderRadius: 2, color: '#E4E4E7' }}>
-                      <span>{anonymize ? `Mhs Aktif #${idx + 1}` : s.playerName} {s.classCode ? `(${s.classCode})` : ''}</span>
+                      <span>{anonymize ? (isEn ? `Active Student #${idx + 1}` : `Mhs Aktif #${idx + 1}`) : s.playerName} {s.classCode ? `(${s.classCode})` : ''}</span>
                       <span className="tabular-nums" style={{ color: '#5EEAD4', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                        Bln {s.month} · Tgl {s.day} · Stres {s.stress}%
+                        {isEn ? `Mo ${s.month} · Day ${s.day} · Stress ${s.stress}%` : `Bln ${s.month} · Tgl ${s.day} · Stres ${s.stress}%`}
                       </span>
                     </div>
                   ))}
@@ -1698,9 +1698,9 @@ export default function EducatorDashboardPage() {
                                   {row.keyDecisions.map((d, i) => (
                                     <div key={i} style={{ padding: '10px 12px', borderRadius: 2, background: '#16161B', border: '1px solid #27272A', fontSize: 12 }}>
                                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 500, color: '#FAFAFA' }}>
-                                        <span>Bln {d.month} Tgl {d.day} · {d.title}</span>
+                                        <span>{isEn ? `Mo ${d.month} Day ${d.day}` : `Bln ${d.month} Tgl ${d.day}`} · {d.title}</span>
                                         <span className="tabular-nums" style={{ color: d.balanceDelta < 0 ? '#F87171' : '#34D399', whiteSpace: 'nowrap' }}>
-                                          {d.balanceDelta !== 0 ? `${d.balanceDelta > 0 ? '+' : ''}${formatIDR(d.balanceDelta)}` : d.debtDelta > 0 ? `Utang +${formatIDR(d.debtDelta)}` : 'Rp0'}
+                                          {d.balanceDelta !== 0 ? `${d.balanceDelta > 0 ? '+' : ''}${formatIDR(d.balanceDelta)}` : d.debtDelta > 0 ? `${isEn ? 'Debt' : 'Utang'} +${formatIDR(d.debtDelta)}` : 'Rp0'}
                                         </span>
                                       </div>
                                       <div style={{ color: '#A1A1AA', marginTop: 4 }}>{d.choiceLabel}</div>

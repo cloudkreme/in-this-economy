@@ -17,20 +17,39 @@ export default async function handler(req: any, res: any) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body
-    const prompt = `Kamu adalah mentor literasi keuangan yang suportif dan non-judgmental untuk mahasiswa Indonesia.
+    const isEn = body.language === 'en'
+    const prompt = isEn
+      ? `You are a supportive, non-judgmental financial literacy mentor for university students.
+Write a clear reflective summary in English (maximum 3 concise sentences) based on this simulation result:
+- Ending: ${body.ending}
+- Final cash balance: Rp${body.balance}
+- Emergency savings: Rp${body.savings}
+- Remaining active debt (loans/PayLater or friends): Rp${body.debt}
+- Stress level: ${body.stress}/100
+- Resilience score: ${body.resilienceScore}/100
+- Used online loan/PayLater: ${body.tookPinjol}
+- Participated in online gambling: ${body.tookJudol}
+- Used emergency savings: ${body.usedEmergencyFund}
+
+MANDATORY RULES:
+- Never promote, recommend, or explain how to sign up for loans or gambling.
+- Do not blame the player for loans/pinjol if "Used online loan/PayLater" is false.
+- Provide 1 concrete reflection and 1 practical takeaway for the next attempt.`
+      : `Kamu adalah mentor literasi keuangan yang suportif dan non-judgmental untuk mahasiswa Indonesia.
 Buat ringkasan evaluatif maksimal 3 kalimat dalam Bahasa Indonesia yang jelas berdasarkan hasil simulasi berikut:
 - Ending: ${body.ending}
 - Saldo akhir: Rp${body.balance}
 - Dana Darurat: Rp${body.savings}
-- Total Utang Pinjol: Rp${body.debt}
+- Total Utang Aktif (Pinjol/PayLater atau Teman): Rp${body.debt}
 - Level Stres: ${body.stress}/100
 - Skor Ketahanan: ${body.resilienceScore}/100
-- Pernah ambil pinjol: ${body.tookPinjol}
+- Pernah ambil pinjol/PayLater: ${body.tookPinjol}
 - Pernah ikut judol: ${body.tookJudol}
 - Menggunakan Dana Darurat: ${body.usedEmergencyFund}
 
 ATURAN WAJIB:
 - Jangan pernah mempromosikan, menganjurkan, atau menjelaskan cara mendaftar pinjol/judol.
+- Jangan menyinggung pinjol jika "Pernah ambil pinjol/PayLater" bernilai false.
 - Berikan 1 refleksi konkret dan 1 saran praktis untuk percobaan berikutnya.`
 
     const response = await fetch(
