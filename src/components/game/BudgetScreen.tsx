@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { ArrowLeft, Play } from 'lucide-react'
 import { computeEffectiveFinances, formatIDR } from '../../engine/gameEngine'
 import { UI_COPY } from '../../engine/i18n'
 import { useGameStore } from '../../store/useGameStore'
 import RobloxDiorama from '../RobloxDiorama'
 import { getSceneScrimGradient } from '../sceneGradient'
+
+type BudgetField = 'needs' | 'wants' | 'emergency'
 
 export default function BudgetScreen() {
   const { game, updateAllocation, startGame, startGameUnbudgeted, goToPersona } = useGameStore()
@@ -12,51 +15,118 @@ export default function BudgetScreen() {
   const t = UI_COPY[game.language]
   const { disposable } = computeEffectiveFinances(persona, game.profile)
 
+  const [editingField, setEditingField] = useState<BudgetField | null>(null)
+  const [draftText, setDraftText] = useState('')
+
   // Realistic minimum food & study threshold (25% rounded to Rp25rb)
   const minNeeds = Math.max(250000, Math.round((disposable * 0.25) / 25000) * 25000)
 
   const totalAllocated = allocation.needs + allocation.wants + allocation.emergency
-  const unallocated = Math.max(0, disposable - totalAllocated)
-  const isFullyAllocated = unallocated === 0 && totalAllocated === disposable
+  const diff = disposable - totalAllocated // >0 means unallocated left, <0 means over-allocated
+  const isOverAllocated = diff < 0
+  const unallocated = Math.max(0, diff)
+  const overAmount = Math.max(0, -diff)
+  const isFullyAllocated = diff === 0
   const hasMinNeeds = allocation.needs >= minNeeds
   const canStart = isFullyAllocated && hasMinNeeds
 
-  const handleSlider = (field: 'needs' | 'wants' | 'emergency', rawValue: number) => {
+  // Completely independent / static slider: NEVER steals from or modifies other buckets!
+  const handleSlider = (field: BudgetField, rawValue: number) => {
     const snapped = Math.max(0, Math.min(disposable, Math.round(rawValue / 25000) * 25000))
-    const next = { ...allocation, [field]: snapped }
-    let overflow = next.needs + next.wants + next.emergency - disposable
-    if (overflow > 0) {
-      // Smoothly trim overflow from the other buckets so the slider NEVER feels stuck!
-      const trimOrder: ('needs' | 'wants' | 'emergency')[] =
-        field === 'needs'
-          ? ['wants', 'emergency']
-          : field === 'wants'
-            ? ['emergency', 'needs']
-            : ['wants', 'needs']
-      for (const other of trimOrder) {
-        if (overflow <= 0) break
-        const deduct = Math.min(next[other], overflow)
-        next[other] -= deduct
-        overflow -= deduct
-      }
-    }
-    updateAllocation(next)
+    updateAllocation({ ...allocation, [field]: snapped })
+  }
+
+  const startEditing = (field: BudgetField) => {
+    setEditingField(field)
+    setDraftText(String(allocation[field]))
+  }
+
+  const commitEditing = () => {
+    if (!editingField) return
+    const digitsOnly = draftText.replace(/[^\d]/g, '')
+    const parsed = digitsOnly ? parseInt(digitsOnly, 10) : 0
+    const clamped = Math.max(0, Math.min(disposable, parsed))
+    updateAllocation({ ...allocation, [editingField]: clamped })
+    setEditingField(null)
   }
 
   const pctNeeds = Math.round((allocation.needs / disposable) * 100)
   const pctWants = Math.round((allocation.wants / disposable) * 100)
   const pctEmergency = Math.round((allocation.emergency / disposable) * 100)
 
+  const barScale = totalAllocated > disposable ? disposable / totalAllocated : 1
+  const barNeeds = (allocation.needs / disposable) * 100 * barScale
+  const barWants = (allocation.wants / disposable) * 100 * barScale
+  const barEmergency = (allocation.emergency / disposable) * 100 * barScale
+
   // Purely mechanical lock hint (shown ONLY when 100% / minimum needs isn't met yet)
-  const mechanicalHint = !isFullyAllocated
+  const mechanicalHint = isOverAllocated
     ? isEn
-      ? `Allocate the remaining ${formatIDR(unallocated)} across the three buckets to begin.`
-      : `Alokasikan sisa ${formatIDR(unallocated)} ke tiga pos di atas untuk memulai.`
-    : !hasMinNeeds
+      ? `Over budget by ${formatIDR(overAmount)} — reduce any bucket to match ${formatIDR(disposable)}.`
+      : `Kelebihan ${formatIDR(overAmount)} — kurangi salah satu pos agar pas ${formatIDR(disposable)}.`
+    : !isFullyAllocated
       ? isEn
-        ? `Food & Study requires at least ${formatIDR(minNeeds)} (25%) for basic monthly living.`
-        : `Makan & Kuliah minimal ${formatIDR(minNeeds)} (25%) untuk kebutuhan dasar bulanan.`
-      : null
+        ? `Allocate the remaining ${formatIDR(unallocated)} across the three buckets to begin.`
+        : `Alokasikan sisa ${formatIDR(unallocated)} ke tiga pos di atas untuk memulai.`
+      : !hasMinNeeds
+        ? isEn
+          ? `Food & Study requires at least ${formatIDR(minNeeds)} (25%) for basic monthly living.`
+          : `Makan & Kuliah minimal ${formatIDR(minNeeds)} (25%) untuk kebutuhan dasar bulanan.`
+        : null
+
+  const renderAmountControl = (field: BudgetField, value: number, color: string) => {
+    if (editingField === field) {
+      return (
+        <input
+          type="text"
+          inputMode="numeric"
+          autoFocus
+          value={draftText}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setDraftText(e.target.value.replace(/[^\d]/g, ''))}
+          onBlur={commitEditing}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitEditing()
+            if (e.key === 'Escape') setEditingField(null)
+          }}
+          className="tabular-nums"
+          style={{
+            width: 108,
+            padding: '1px 6px',
+            borderRadius: 2,
+            border: `1px solid ${color}`,
+            background: 'rgba(12, 12, 14, 0.9)',
+            color,
+            fontSize: 12.5,
+            fontWeight: 600,
+            textAlign: 'right',
+            outline: 'none',
+          }}
+        />
+      )
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={() => startEditing(field)}
+        title={isEn ? 'Tap to type exact amount' : 'Klik untuk ketik nominal langsung'}
+        className="tabular-nums"
+        style={{
+          background: 'transparent',
+          border: 'none',
+          borderBottom: `1px dashed ${color}66`,
+          padding: '0 0 1px',
+          fontSize: 12.5,
+          fontWeight: 600,
+          color,
+          cursor: 'text',
+        }}
+      >
+        {formatIDR(value)}
+      </button>
+    )
+  }
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
@@ -64,7 +134,7 @@ export default function BudgetScreen() {
       <RobloxDiorama
         sceneKey="budget-plan"
         gender={game.profile.gender}
-        chartRatios={[pctNeeds / 100, pctWants / 100, pctEmergency / 100]}
+        chartRatios={[Math.min(1, pctNeeds / 100), Math.min(1, pctWants / 100), Math.min(1, pctEmergency / 100)]}
         fullBleed
       />
 
@@ -129,24 +199,26 @@ export default function BudgetScreen() {
               style={{
                 fontSize: 12.5,
                 fontWeight: 600,
-                color: isFullyAllocated ? '#6EE7B7' : '#FCD34D',
+                color: isOverAllocated ? '#FCA5A5' : isFullyAllocated ? '#6EE7B7' : '#FCD34D',
               }}
             >
-              {isFullyAllocated
-                ? `100% · ${formatIDR(disposable)}`
-                : `${isEn ? 'Left' : 'Sisa'} ${formatIDR(unallocated)}`}
+              {isOverAllocated
+                ? `${isEn ? 'Over' : 'Lebih'} ${formatIDR(overAmount)}`
+                : isFullyAllocated
+                  ? `100% · ${formatIDR(disposable)}`
+                  : `${isEn ? 'Left' : 'Sisa'} ${formatIDR(unallocated)}`}
             </span>
           </div>
 
           {/* Slim Allocation Progress Bar */}
-          <div style={{ height: 4, borderRadius: 2, overflow: 'hidden', display: 'flex', background: 'rgba(255,255,255,0.18)' }}>
-            <div style={{ width: `${pctNeeds}%`, background: '#38BDF8', transition: 'width 0.15s' }} />
-            <div style={{ width: `${pctWants}%`, background: '#FB923C', transition: 'width 0.15s' }} />
-            <div style={{ width: `${pctEmergency}%`, background: '#10B981', transition: 'width 0.15s' }} />
+          <div style={{ height: 4, borderRadius: 2, overflow: 'hidden', display: 'flex', background: isOverAllocated ? 'rgba(239,68,68,0.35)' : 'rgba(255,255,255,0.18)' }}>
+            <div style={{ width: `${barNeeds}%`, background: '#38BDF8', transition: 'width 0.15s' }} />
+            <div style={{ width: `${barWants}%`, background: '#FB923C', transition: 'width 0.15s' }} />
+            <div style={{ width: `${barEmergency}%`, background: '#10B981', transition: 'width 0.15s' }} />
           </div>
         </div>
 
-        {/* Bottom Borderless Sliders + CTA (zero prescriptive advice, locked layout height so sliders never jump!) */}
+        {/* Bottom Borderless Sliders + CTA (zero prescriptive advice, independent static sliders + clickable rupiah inputs!) */}
         <div
           style={{
             display: 'flex',
@@ -158,13 +230,11 @@ export default function BudgetScreen() {
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <span style={{ fontSize: 12.5, fontWeight: 500, color: '#F4F4F5' }}>
                   {t.needs} <span style={{ color: '#A1A1AA' }}>({pctNeeds}%)</span>
                 </span>
-                <span className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 600, color: '#7DD3FC' }}>
-                  {formatIDR(allocation.needs)}
-                </span>
+                {renderAmountControl('needs', allocation.needs, '#7DD3FC')}
               </div>
               <input
                 type="range"
@@ -175,19 +245,17 @@ export default function BudgetScreen() {
                 value={allocation.needs}
                 onChange={(e) => handleSlider('needs', Number(e.target.value))}
                 style={{
-                  background: `linear-gradient(to right, #38BDF8 0%, #38BDF8 ${pctNeeds}%, rgba(255,255,255,0.2) ${pctNeeds}%, rgba(255,255,255,0.2) 100%)`,
+                  background: `linear-gradient(to right, #38BDF8 0%, #38BDF8 ${Math.min(100, pctNeeds)}%, rgba(255,255,255,0.2) ${Math.min(100, pctNeeds)}%, rgba(255,255,255,0.2) 100%)`,
                 }}
               />
             </div>
 
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <span style={{ fontSize: 12.5, fontWeight: 500, color: '#F4F4F5' }}>
                   {t.wants} <span style={{ color: '#A1A1AA' }}>({pctWants}%)</span>
                 </span>
-                <span className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 600, color: '#FDBA74' }}>
-                  {formatIDR(allocation.wants)}
-                </span>
+                {renderAmountControl('wants', allocation.wants, '#FDBA74')}
               </div>
               <input
                 type="range"
@@ -198,19 +266,17 @@ export default function BudgetScreen() {
                 value={allocation.wants}
                 onChange={(e) => handleSlider('wants', Number(e.target.value))}
                 style={{
-                  background: `linear-gradient(to right, #FB923C 0%, #FB923C ${pctWants}%, rgba(255,255,255,0.2) ${pctWants}%, rgba(255,255,255,0.2) 100%)`,
+                  background: `linear-gradient(to right, #FB923C 0%, #FB923C ${Math.min(100, pctWants)}%, rgba(255,255,255,0.2) ${Math.min(100, pctWants)}%, rgba(255,255,255,0.2) 100%)`,
                 }}
               />
             </div>
 
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <span style={{ fontSize: 12.5, fontWeight: 500, color: '#F4F4F5' }}>
                   {t.emergency} <span style={{ color: '#A1A1AA' }}>({pctEmergency}%)</span>
                 </span>
-                <span className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 600, color: '#6EE7B7' }}>
-                  {formatIDR(allocation.emergency)}
-                </span>
+                {renderAmountControl('emergency', allocation.emergency, '#6EE7B7')}
               </div>
               <input
                 type="range"
@@ -221,7 +287,7 @@ export default function BudgetScreen() {
                 value={allocation.emergency}
                 onChange={(e) => handleSlider('emergency', Number(e.target.value))}
                 style={{
-                  background: `linear-gradient(to right, #10B981 0%, #10B981 ${pctEmergency}%, rgba(255,255,255,0.2) ${pctEmergency}%, rgba(255,255,255,0.2) 100%)`,
+                  background: `linear-gradient(to right, #10B981 0%, #10B981 ${Math.min(100, pctEmergency)}%, rgba(255,255,255,0.2) ${Math.min(100, pctEmergency)}%, rgba(255,255,255,0.2) 100%)`,
                 }}
               />
             </div>
@@ -232,7 +298,7 @@ export default function BudgetScreen() {
               minHeight: 34,
               fontSize: 12,
               lineHeight: 1.4,
-              color: !isFullyAllocated ? '#A1A1AA' : '#FCA5A5',
+              color: isOverAllocated || !hasMinNeeds ? '#FCA5A5' : '#A1A1AA',
               display: 'flex',
               alignItems: 'center',
             }}
