@@ -92,8 +92,11 @@ const css = `
 export default function PhoneFrame({ children }: { children: ReactNode }) {
   const resetToLanding = useGameStore((s) => s.resetToLanding)
   const phase = useGameStore((s) => s.game.phase)
+  const savedActiveSession = useGameStore((s) => s.savedActiveSession)
   const isEducator = useGameStore((s) => s.authProfile?.role === 'educator')
-  const isLockedPlaying = phase === 'playing' && !isEducator
+  const isLocalDev = typeof window !== 'undefined' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
+  const canReset = isEducator || isLocalDev
+  const isLockedPlaying = (phase === 'playing' || Boolean(savedActiveSession)) && !canReset
 
   return (
     <div className="phone-outer">

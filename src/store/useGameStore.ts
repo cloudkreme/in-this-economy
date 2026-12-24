@@ -593,17 +593,21 @@ export const useGameStore = create<ITEStore>((set, get) => ({
 
   resetToLanding: () => {
     const { game, authProfile } = get()
-    // Students CANNOT wipe an active playing session — only Educator role (or finished Debrief) can reset!
-    if (game.phase === 'playing' && authProfile?.role !== 'educator') {
+    const isLocalDev = typeof window !== 'undefined' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
+    const canWipeActive = authProfile?.role === 'educator' || isLocalDev
+    // Students in production CANNOT wipe an active playing session — only Educator role (or local dev testing) can reset!
+    if ((game.phase === 'playing' || Boolean(get().savedActiveSession)) && !canWipeActive) {
       return
     }
-    if (authProfile?.role === 'educator') {
+    if (canWipeActive) {
       saveLocalActiveSession(null)
-      void clearActiveSessionCloud(authProfile.id).catch(() => {})
+      if (authProfile) {
+        void clearActiveSessionCloud(authProfile.id).catch(() => {})
+      }
     }
     set({
       game: createInitialGameState(game.attemptNumber, game.playerName, game.profile, game.language),
-      savedActiveSession: authProfile?.role === 'educator' ? null : get().savedActiveSession,
+      savedActiveSession: canWipeActive ? null : get().savedActiveSession,
       lastHudDelta: null,
       epilogueBeat: null,
       pendingNextGame: null,

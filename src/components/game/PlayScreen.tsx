@@ -1523,14 +1523,14 @@ export default function PlayScreen() {
         }}
       >
         {/* Borderless Top HUD over Top Scene-Tinted Gradient */}
-        <div style={{ padding: '14px 16px 0', display: 'flex', flexDirection: 'column', gap: 9 }}>
-          {/* Row 1 (Consistent across both Budgeted & Unbudgeted modes): Date left, History & M-Banking pills right */}
+        <div style={{ padding: '14px 16px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {/* Row 1 (Consistent across both Budgeted & Unbudgeted modes): Date left, borderless History & M-Banking right */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 600, color: '#F4F4F5', letterSpacing: '-0.01em' }}>
               {formattedCompactDate}
             </span>
 
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
               <button
                 type="button"
                 onClick={() => {
@@ -1538,11 +1538,10 @@ export default function PlayScreen() {
                   setShowHistory(true)
                 }}
                 style={{
-                  background: 'rgba(24, 24, 27, 0.58)',
-                  border: '1px solid rgba(255, 255, 255, 0.14)',
-                  borderRadius: 2,
-                  padding: '4px 8px',
-                  fontSize: 11.5,
+                  background: 'transparent',
+                  border: 'none',
+                  padding: '2px 0',
+                  fontSize: 12,
                   fontWeight: 500,
                   color: '#E4E4E7',
                   display: 'inline-flex',
@@ -1551,7 +1550,7 @@ export default function PlayScreen() {
                   cursor: 'pointer',
                 }}
               >
-                <History size={12.5} color="#5EEAD4" />
+                <History size={13} color="#5EEAD4" />
                 {t.history}
               </button>
 
@@ -1562,11 +1561,10 @@ export default function PlayScreen() {
                   setShowMBanking(true)
                 }}
                 style={{
-                  background: 'rgba(24, 24, 27, 0.58)',
-                  border: '1px solid rgba(255, 255, 255, 0.14)',
-                  borderRadius: 2,
-                  padding: '4px 8px',
-                  fontSize: 11.5,
+                  background: 'transparent',
+                  border: 'none',
+                  padding: '2px 0',
+                  fontSize: 12,
                   fontWeight: 500,
                   color: '#E4E4E7',
                   display: 'inline-flex',
@@ -1575,101 +1573,102 @@ export default function PlayScreen() {
                   cursor: 'pointer',
                 }}
               >
-                <Landmark size={12.5} color="#5EEAD4" />
+                <Landmark size={13} color="#5EEAD4" />
                 {t.mbanking}
               </button>
             </div>
           </div>
 
           {game.unbudgetedMode ? (
-            /* Opsi 1B-Ringkas (Unbudgeted): 3 balanced columns — Balance | Debt | Stress */
+            /* Opsi 1B-Ringkas (Unbudgeted): Saldo + Utang grouped close on left, space-between, Stres on right — zero borders */
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: '1.3fr 1fr 0.85fr',
-                gap: 8,
-                paddingTop: 6,
-                borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 12,
               }}
             >
-              <div
-                key={hudPopup && hudPopup.balance !== 0 ? `needs-${hudPopup.id}` : 'needs-idle'}
-                className={hudPopup && hudPopup.balance !== 0 ? 'hud-flash' : ''}
-                style={{ position: 'relative' }}
-              >
-                <div style={{ fontSize: 10, color: '#CBD5E1', display: 'flex', alignItems: 'center', gap: 3 }}>
-                  <Wallet size={9.5} color="#38BDF8" /> {t.balance}
-                </div>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 24 }}>
                 <div
-                  className="tabular-nums"
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    color: game.balance < 150000 ? '#FCA5A5' : '#7DD3FC',
-                    marginTop: 2,
-                  }}
+                  key={hudPopup && hudPopup.balance !== 0 ? `needs-${hudPopup.id}` : 'needs-idle'}
+                  className={hudPopup && hudPopup.balance !== 0 ? 'hud-flash' : ''}
+                  style={{ position: 'relative' }}
                 >
-                  {formatIDR(game.balance)}
-                </div>
-                {hudPopup && hudPopup.balance !== 0 && (
-                  <span
-                    key={hudPopup.id}
-                    className="float-delta tabular-nums"
+                  <div style={{ fontSize: 10, color: '#CBD5E1', display: 'flex', alignItems: 'center', gap: 3 }}>
+                    <Wallet size={9.5} color="#38BDF8" /> {t.balance}
+                  </div>
+                  <div
+                    className="tabular-nums"
                     style={{
-                      position: 'absolute',
-                      left: 0,
-                      top: 34,
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: 600,
-                      color: hudPopup.balance > 0 ? '#6EE7B7' : '#FCA5A5',
-                      textShadow: '0 1px 5px rgba(0,0,0,0.9)',
-                      whiteSpace: 'nowrap',
+                      color: game.balance < 150000 ? '#FCA5A5' : '#7DD3FC',
+                      marginTop: 2,
                     }}
                   >
-                    {hudPopup.balance > 0 ? '+' : ''}
-                    {formatIDR(hudPopup.balance)}
-                  </span>
-                )}
-              </div>
+                    {formatIDR(game.balance)}
+                  </div>
+                  {hudPopup && hudPopup.balance !== 0 && (
+                    <span
+                      key={hudPopup.id}
+                      className="float-delta tabular-nums"
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 34,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: hudPopup.balance > 0 ? '#6EE7B7' : '#FCA5A5',
+                        textShadow: '0 1px 5px rgba(0,0,0,0.9)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {hudPopup.balance > 0 ? '+' : ''}
+                      {formatIDR(hudPopup.balance)}
+                    </span>
+                  )}
+                </div>
 
-              <div
-                key={hudPopup && hudPopup.debt !== 0 ? `debt-${hudPopup.id}` : 'debt-idle'}
-                className={hudPopup && hudPopup.debt !== 0 ? 'hud-flash' : ''}
-                style={{ position: 'relative' }}
-              >
-                <div style={{ fontSize: 10, color: game.debt > 0 ? '#FECACA' : '#CBD5E1', display: 'flex', alignItems: 'center', gap: 3 }}>
-                  <AlertTriangle size={9.5} color={game.debt > 0 ? '#FCA5A5' : '#94A3B8'} /> {t.debt}
-                </div>
                 <div
-                  className="tabular-nums"
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    color: game.debt > 0 ? '#FCA5A5' : '#E2E8F0',
-                    marginTop: 2,
-                  }}
+                  key={hudPopup && hudPopup.debt !== 0 ? `debt-${hudPopup.id}` : 'debt-idle'}
+                  className={hudPopup && hudPopup.debt !== 0 ? 'hud-flash' : ''}
+                  style={{ position: 'relative' }}
                 >
-                  {formatIDR(game.debt)}
-                </div>
-                {hudPopup && hudPopup.debt !== 0 && (
-                  <span
-                    key={hudPopup.id}
-                    className="float-delta tabular-nums"
+                  <div style={{ fontSize: 10, color: game.debt > 0 ? '#FECACA' : '#CBD5E1', display: 'flex', alignItems: 'center', gap: 3 }}>
+                    <AlertTriangle size={9.5} color={game.debt > 0 ? '#FCA5A5' : '#94A3B8'} /> {t.debt}
+                  </div>
+                  <div
+                    className="tabular-nums"
                     style={{
-                      position: 'absolute',
-                      left: 0,
-                      top: 34,
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: 600,
-                      color: hudPopup.debt > 0 ? '#FCA5A5' : '#6EE7B7',
-                      textShadow: '0 1px 5px rgba(0,0,0,0.9)',
-                      whiteSpace: 'nowrap',
+                      color: game.debt > 0 ? '#FCA5A5' : '#E2E8F0',
+                      marginTop: 2,
                     }}
                   >
-                    {hudPopup.debt > 0 ? '+' : ''}
-                    {formatIDR(hudPopup.debt)}
-                  </span>
-                )}
+                    {formatIDR(game.debt)}
+                  </div>
+                  {hudPopup && hudPopup.debt !== 0 && (
+                    <span
+                      key={hudPopup.id}
+                      className="float-delta tabular-nums"
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 34,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: hudPopup.debt > 0 ? '#FCA5A5' : '#6EE7B7',
+                        textShadow: '0 1px 5px rgba(0,0,0,0.9)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {hudPopup.debt > 0 ? '+' : ''}
+                      {formatIDR(hudPopup.debt)}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div
@@ -1718,15 +1717,13 @@ export default function PlayScreen() {
               </div>
             </div>
           ) : (
-            /* Opsi 1B (3-Bucket Budgeted): Row 2 = 3 roomy buckets, Row 3 = thin Debt & Stress strip */
+            /* Opsi 1B (3-Bucket Budgeted): Row 2 = 3 roomy buckets, Row 3 = borderless Debt & Stress strip */
             <>
               <div
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr 1fr',
                   gap: 8,
-                  paddingTop: 6,
-                  borderTop: '1px solid rgba(255, 255, 255, 0.1)',
                 }}
               >
                 <div
@@ -1841,15 +1838,13 @@ export default function PlayScreen() {
                 </div>
               </div>
 
-              {/* Row 3: Thin Debt & Stress status strip */}
+              {/* Row 3: Borderless Debt & Stress status strip */}
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 10,
-                  paddingTop: 6,
-                  borderTop: '1px solid rgba(255, 255, 255, 0.08)',
                 }}
               >
                 <div
